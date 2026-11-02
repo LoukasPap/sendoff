@@ -1,0 +1,30 @@
+.editor {
+  padding: 12px 8px;
+}
+
+.control {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 2px solid var(--primary);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.control:focus-visible {
+  outline: none;
+}
+
+.invalid {
+  border-color: var(--danger);
+}
+
+.error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 12px;
+}

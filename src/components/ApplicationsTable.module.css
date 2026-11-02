@@ -1,0 +1,116 @@
+.card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.scroller {
+  /* Contains the absolutely positioned screen-reader-only text of the last column. */
+  position: relative;
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 47px;
+  padding: 0 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scroller:focus-visible {
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  min-width: 1300px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.th {
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sortButton:hover {
+  background: var(--hover);
+}
+
+.asc {
+  transform: rotate(180deg);
+}
+
+.table :global(td) {
+  border-bottom: 1px solid var(--border);
+}
+
+.row:hover :global(td) {
+  background: var(--hover);
+}
+
+.table tbody tr:last-child :global(td) {
+  border-bottom: 0;
+}
+
+.actionHead {
+  height: 44px;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.actionCell {
+  height: 60px;
+  padding: 0 12px 0 0;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.busy {
+  cursor: progress;
+}
+
+.busy :global(td) {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.busy .actionCell {
+  pointer-events: auto;
+}

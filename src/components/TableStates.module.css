@@ -1,0 +1,70 @@
+.messageCell {
+  padding: 0;
+}
+
+.message {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100cqw;
+  padding: 64px 24px;
+  text-align: center;
+}
+
+.iconWrap {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: var(--primary-tint);
+}
+
+.title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.body {
+  max-width: 420px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.srOnlyRow {
+  height: 0;
+  padding: 0;
+  border: 0 !important;
+}
+
+.skeletonCell {
+  height: 52px;
+  padding: 0 16px;
+  vertical-align: middle;
+}
+
+.skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--border) 0%, var(--surface-head) 50%, var(--border) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

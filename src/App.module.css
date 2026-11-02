@@ -1,0 +1,100 @@
+.page {
+  min-height: 100vh;
+}
+
+.main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 42px 48px 48px;
+}
+
+.pageHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 400;
+  line-height: normal;
+}
+
+.count {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--offer-bg);
+  color: var(--offer-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.noticeActions {
+  display: flex;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.notice :global(.link-btn) {
+  color: inherit;
+}
+
+.noticeError {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.guidance {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .main {
+    padding: 24px 16px 32px;
+  }
+}
+

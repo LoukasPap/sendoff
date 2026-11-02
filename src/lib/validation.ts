@@ -1,0 +1,88 @@
+import { FIELDS, STATUSES, type ApplicationDraft, type FieldKey, type FieldValue, type Status } from '../types'
+import { isValidISODate } from './dates'
+
+export type ValidationResult = { ok: true; value: FieldValue } | { ok: false; message: string }
+
+/** Validates one raw editor value and returns the normalised value to persist. */
+export function validateField(field: FieldKey, raw: string | number | null): ValidationResult {
+  const text = raw === null ? '' : String(raw)
+  switch (field) {
+    case 'role':
+    case 'company': {
+      const trimmed = text.trim()
+      return trimmed
+        ? { ok: true, value: trimmed }
+        : { ok: false, message: field === 'role' ? 'Enter a role.' : 'Enter a company.' }
+    }
+    case 'foundAt':
+      return { ok: true, value: text.trim() }
+    case 'notes': {
+      const normalised = text.replace(/\r\n/g, '\n')
+      return { ok: true, value: normalised.trim() === '' ? '' : normalised.trimEnd() }
+    }
+    case 'salary': {
+      const trimmed = text.trim()
+      if (trimmed === '') return { ok: true, value: null }
+      const amount = Number(trimmed)
+      if (!Number.isFinite(amount)) return { ok: false, message: 'Enter a number without € or commas.' }
+      if (amount < 0) return { ok: false, message: 'Salary can’t be negative.' }
+      return { ok: true, value: amount }
+    }
+    case 'status':
+      return (STATUSES as readonly string[]).includes(text)
+        ? { ok: true, value: text }
+        : { ok: false, message: 'Choose Applied, Interview, Rejected or Offer.' }
+    case 'dateApplied':
+      if (text === '') return { ok: true, value: null }
+      return isValidISODate(text) ? { ok: true, value: text } : { ok: false, message: 'Enter a valid date.' }
+  }
+}
+
+/** Draft values as typed: everything is a string until validated. */
+export interface DraftInput {
+  role: string
+  company: string
+  salary: string
+  status: Status
+  foundAt: string
+  notes: string
+  dateApplied: string
+}
+
+export interface DraftValidation {
+  draft: ApplicationDraft | null
+  errors: Partial<Record<FieldKey, string>>
+  firstInvalid: FieldKey | null
+}
+
+export function validateDraft(input: DraftInput, salaryBadInput = false): DraftValidation {
+  const errors: Partial<Record<FieldKey, string>> = {}
+  const values: Partial<Record<FieldKey, FieldValue>> = {}
+
+  for (const field of FIELDS) {
+    if (field === 'salary' && salaryBadInput) {
+      errors.salary = 'Enter a number without € or commas.'
+      continue
+    }
+    const result = validateField(field, input[field])
+    if (result.ok) values[field] = result.value
+    else errors[field] = result.message
+  }
+
+  const firstInvalid = FIELDS.find((field) => errors[field]) ?? null
+  if (firstInvalid) return { draft: null, errors, firstInvalid }
+
+  return {
+    draft: {
+      role: values.role as string,
+      company: values.company as string,
+      salary: values.salary as number | null,
+      status: values.status as Status,
+      foundAt: values.foundAt as string,
+      notes: values.notes as string,
+      dateApplied: values.dateApplied as string | null,
+    },
+    errors,
+    firstInvalid: null,
+  }
+}

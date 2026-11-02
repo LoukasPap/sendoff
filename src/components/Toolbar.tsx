@@ -1,0 +1,87 @@
+import type { KeyboardEvent } from 'react'
+import { tabId } from '../lib/ids'
+import { STATUS_FILTERS, type StatusFilter } from '../types'
+import { Icon } from './Icon'
+import styles from './Toolbar.module.css'
+
+interface ToolbarProps {
+  query: string
+  onQueryChange: (query: string) => void
+  status: StatusFilter
+  onStatusChange: (status: StatusFilter) => void
+  counts: Record<StatusFilter, number>
+  /** True while any cell edit is being persisted. */
+  saving: boolean
+  panelId: string
+}
+
+export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, saving, panelId }: ToolbarProps) {
+  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const index = STATUS_FILTERS.indexOf(status)
+    let next = index
+    if (event.key === 'ArrowRight') next = (index + 1) % STATUS_FILTERS.length
+    else if (event.key === 'ArrowLeft') next = (index - 1 + STATUS_FILTERS.length) % STATUS_FILTERS.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = STATUS_FILTERS.length - 1
+    else return
+    event.preventDefault()
+    onStatusChange(STATUS_FILTERS[next])
+    document.getElementById(tabId(STATUS_FILTERS[next]))?.focus()
+  }
+
+  return (
+    <div className={styles.toolbar}>
+      <div className={styles.left}>
+        <label className={styles.search}>
+          <span className="sr-only">Search applications by role or company</span>
+          <Icon name="search" />
+          <input
+            type="search"
+            className={styles.searchInput}
+            placeholder="Search role or company"
+            value={query}
+            autoComplete="off"
+            onChange={(event) => onQueryChange(event.target.value)}
+          />
+        </label>
+
+        <div className={styles.tabs} role="tablist" aria-label="Filter by status" onKeyDown={handleTabKeyDown}>
+          {STATUS_FILTERS.map((filter) => {
+            const selected = filter === status
+            return (
+              <button
+                key={filter}
+                id={tabId(filter)}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={panelId}
+                tabIndex={selected ? 0 : -1}
+                className={`${styles.tab} ${selected ? styles.selected : ''}`}
+                onClick={() => onStatusChange(filter)}
+              >
+                {filter}
+                <span className="sr-only">, {counts[filter]}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className={styles.right}>
+        <p className={styles.saving} role="status">
+          {saving && (
+            <>
+              <span className="spinner" aria-hidden="true" />
+              Saving…
+            </>
+          )}
+        </p>
+        <p className={styles.convention}>
+          <Icon name="info" />
+          Salaries in EUR / year
+        </p>
+      </div>
+    </div>
+  )
+}

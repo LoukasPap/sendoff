@@ -1,0 +1,171 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { api } from '../api/mockApi'
+import type { Application, ApplicationDraft, FieldKey, FieldValue } from '../types'
+
+export type LoadState = 'loading' | 'error' | 'ready'
+
+export type RowAction = 'archive' | 'delete'
+
+/**
+ * A cell edit that has been committed but not yet persisted. It lives in the store, not
+ * in the editor, so a failed save keeps its draft even if the editor is no longer focused.
+ */
+export interface PendingEdit {
+  id: string
+  field: FieldKey
+  value: FieldValue
+  phase: 'saving' | 'error'
+  attempt: number
+  error?: string
+}
+
+export const pendingKey = (id: string, field: FieldKey) => `${id}:${field}`
+
+const SAVE_FAILED = 'Couldn’t save. Check your connection and try again.'
+
+function without<T>(record: Record<string, T>, key: string): Record<string, T> {
+  const next = { ...record }
+  delete next[key]
+  return next
+}
+
+export function useApplications() {
+  const [loadState, setLoadState] = useState<LoadState>('loading')
+  const [allItems, setItems] = useState<Application[]>([])
+  const [rowBusy, setRowBusy] = useState<Record<string, RowAction>>({})
+  const rowBusyRef = useRef(rowBusy)
+  const rowAttempts = useRef<Record<string, number>>({})
+  const [pending, setPendingState] = useState<Record<string, PendingEdit>>({})
+  const pendingRef = useRef(pending)
+  // Archived records are kept by the API but never shown, so the rest of the app only sees these.
+  const items = useMemo(() => allItems.filter((app) => !app.archived), [allItems])
+  const loadToken = useRef(0)
+  const loadAttempt = useRef(1)
+
+  const updatePending = useCallback((update: (prev: Record<string, PendingEdit>) => Record<string, PendingEdit>) => {
+    setPendingState((prev) => {
+      const next = update(prev)
+      pendingRef.current = next
+      return next
+    })
+  }, [])
+
+  const load = useCallback(async (attempt: number) => {
+    const token = ++loadToken.current
+    try {
+      const data = await api.list(attempt)
+      if (token !== loadToken.current) return
+      setItems(data)
+      setLoadState('ready')
+    } catch {
+      if (token === loadToken.current) setLoadState('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    // Initial fetch: the state it sets arrives after the awaited request, not synchronously.
+    // oxlint-disable-next-line react/set-state-in-effect
+    void load(1)
+  }, [load])
+
+  const reload = useCallback(() => {
+    loadAttempt.current += 1
+    setLoadState('loading')
+    void load(loadAttempt.current)
+  }, [load])
+
+  /** Persists one field. Resolves true on success; on failure the draft stays pending with a retry. */
+  const saveField = useCallback(
+    async (id: string, field: FieldKey, value: FieldValue): Promise<boolean> => {
+      const key = pendingKey(id, field)
+      const existing = pendingRef.current[key]
+      if (existing?.phase === 'saving') return false
+      const attempt = existing ? existing.attempt + 1 : 1
+
+      updatePending((prev) => ({ ...prev, [key]: { id, field, value, phase: 'saving', attempt } }))
+      try {
+        const updated = await api.update(id, { [field]: value }, attempt)
+        setItems((prev) => prev.map((app) => (app.id === id ? updated : app)))
+        updatePending((prev) => without(prev, key))
+        return true
+      } catch {
+        updatePending((prev) => ({
+          ...prev,
+          [key]: { id, field, value, phase: 'error', attempt, error: SAVE_FAILED },
+        }))
+        return false
+      }
+    },
+    [updatePending],
+  )
+
+  const discardPending = useCallback(
+    (id: string, field: FieldKey) => updatePending((prev) => without(prev, pendingKey(id, field))),
+    [updatePending],
+  )
+
+  /**
+   * Archives or deletes a whole record. The list (and so every count) changes only after the
+   * request succeeds; on failure the record stays as it was. Resolves true on success.
+   */
+  const runRowAction = useCallback(
+    async (id: string, action: RowAction): Promise<boolean> => {
+      if (rowBusyRef.current[id]) return false
+      const key = `${id}:${action}`
+      const attempt = (rowAttempts.current[key] ?? 0) + 1
+      rowAttempts.current[key] = attempt
+
+      const setBusy = (value: RowAction | null) => {
+        const next = { ...rowBusyRef.current }
+        if (value) next[id] = value
+        else delete next[id]
+        rowBusyRef.current = next
+        setRowBusy(next)
+      }
+
+      setBusy(action)
+      try {
+        if (action === 'archive') {
+          const archived = await api.archive(id, attempt)
+          setItems((prev) => prev.map((app) => (app.id === id ? archived : app)))
+        } else {
+          await api.remove(id, attempt)
+          setItems((prev) => prev.filter((app) => app.id !== id))
+        }
+        delete rowAttempts.current[key]
+        updatePending((prev) => Object.fromEntries(Object.entries(prev).filter(([, edit]) => edit.id !== id)))
+        return true
+      } catch {
+        return false
+      } finally {
+        setBusy(null)
+      }
+    },
+    [updatePending],
+  )
+
+  const archiveApplication = useCallback((id: string) => runRowAction(id, 'archive'), [runRowAction])
+  const deleteApplication = useCallback((id: string) => runRowAction(id, 'delete'), [runRowAction])
+
+  /** Rejects on failure so the draft row can keep its values and offer Retry. */
+  const createApplication = useCallback(async (draft: ApplicationDraft, attempt: number): Promise<Application> => {
+    const created = await api.create(draft, attempt)
+    setItems((prev) => [...prev, created])
+    return created
+  }, [])
+
+  return {
+    loadState,
+    items,
+    pending,
+    rowBusy,
+    reload,
+    saveField,
+    discardPending,
+    createApplication,
+    archiveApplication,
+    deleteApplication,
+  }
+}
+
+export type ApplicationsStore = ReturnType<typeof useApplications>

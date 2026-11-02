@@ -1,0 +1,49 @@
+import { useTheme } from '../state/theme'
+
+// Icons are the SVGs exported from Figma. Where the dark overview has its own export it
+// is used; otherwise the light file already reads on both themes.
+const icons = import.meta.glob('../assets/icons/*/*.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>
+
+const SIZES = {
+  logo: 18,
+  table: 16,
+  sun: 18,
+  moon: 18,
+  plus: 16,
+  search: 16,
+  info: 14,
+  'sort-down': 13,
+  'dot-applied': 5,
+  'dot-interview': 5,
+  'dot-offer': 5,
+  'dot-rejected': 5,
+  pointer: 13,
+  check: 14,
+  'chevron-down': 16,
+  calendar: 14,
+  'check-white': 16,
+  'option-check': 14,
+  briefcase: 25,
+  'plus-small': 13,
+  more: 16,
+  archive: 16,
+  trash: 16,
+} as const
+
+export type IconName = keyof typeof SIZES
+
+interface IconProps {
+  name: IconName
+  className?: string
+}
+
+export function Icon({ name, className }: IconProps) {
+  const { theme } = useTheme()
+  const src = icons[`../assets/icons/${theme}/${name}.svg`] ?? icons[`../assets/icons/light/${name}.svg`]
+  const size = SIZES[name]
+  return <img src={src} width={size} height={size} alt="" aria-hidden="true" draggable={false} className={className} />
+}

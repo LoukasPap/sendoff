@@ -1,0 +1,15 @@
+.error {
+  padding: 0 16px 12px;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.actions :global(.link-btn) {
+  color: var(--danger);
+}

@@ -1,0 +1,85 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 60px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.trigger:focus-visible {
+  outline-offset: -2px;
+}
+
+.chevron {
+  flex: none;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.trigger:hover .chevron,
+.trigger:focus-visible .chevron,
+.open .chevron,
+.input .chevron {
+  opacity: 0.7;
+}
+
+.input {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.open.input,
+.input:focus-visible {
+  border: 2px solid var(--primary);
+  padding: 0 9px;
+  outline: none;
+}
+
+.menu {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.menu:focus-visible {
+  outline: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.active {
+  background: var(--primary-tint);
+}
+
+.menu:focus-visible .active {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.check {
+  flex: none;
+}
