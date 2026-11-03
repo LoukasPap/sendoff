@@ -1,10 +1,11 @@
 # sendoff
 
-A job-application tracker. This is the **frontend only**: React 19 + TypeScript + Vite, with an in-memory mock API standing in for the backend that will come later.
+A job-application tracker. Right now only the **frontend** exists, in `frontend/`: React 19 + TypeScript + Vite, with an in-memory mock API standing in for the backend that will come later.
 
 ## Run it
 
 ```bash
+cd frontend
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck + production build
@@ -35,6 +36,8 @@ Add `?scenario=` to the URL to exercise states:
 | `?scenario=save-error` | First save, archive or delete of each record fails; Retry succeeds |
 
 ## Structure
+
+Everything below lives in `frontend/`.
 
 ```
 src/
