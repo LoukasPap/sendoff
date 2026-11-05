@@ -1,7 +1,13 @@
 resource "aws_dynamodb_table" "applications" {
   name         = "applications"
   billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "id"
+  hash_key     = "userId"
+  range_key    = "id"
+
+  attribute {
+    name = "userId"
+    type = "S"
+  }
 
   attribute {
     name = "id"
