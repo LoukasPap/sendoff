@@ -21,6 +21,8 @@ services:
   terraform:
     image: hashicorp/terraform:latest
     working_dir: /workspace
+    environment:
+      - TF_VAR_use_localstack=true
     volumes:
       - ./terraform:/workspace
     entrypoint: ["/bin/sh", "-c", "terraform init && terraform apply -auto-approve"]
