@@ -3,7 +3,7 @@ import { z } from 'zod'
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    PORT: z.coerce.number().int().min(0).max(65535).default(3000),
+    PORT: z.coerce.number().int().min(0).max(65535).default(3001),
     AWS_REGION: z.string().min(1).default('eu-central-1'),
     TABLE_NAME: z.string().min(1).default('applications'),
     /** Set to point the SDK at LocalStack or DynamoDB Local. Leave unset on AWS. */
