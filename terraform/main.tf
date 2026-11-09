@@ -36,4 +36,10 @@ resource "aws_cognito_user_pool" "main" {
 resource "aws_cognito_user_pool_client" "web" {
   name         = "sendoff-web"
   user_pool_id = aws_cognito_user_pool.main.id
+
+  token_validity_units {
+    access_token  = "hours"
+    id_token      = "hours"
+    refresh_token = "days"
+  }
 }
