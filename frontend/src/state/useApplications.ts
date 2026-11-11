@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api/mockApi'
+import { api } from '../api'
 import type { Application, ApplicationDraft, FieldKey, FieldValue } from '../types'
 
 export type LoadState = 'loading' | 'error' | 'ready'

@@ -1,0 +1,70 @@
+// Talks to the real backend (see backend/). Selected by `VITE_API_URL` in `./index.ts`.
+
+import type { Application } from '../types'
+import { ApiError, type Api } from './types'
+
+const baseUrl = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '')
+// Dev-only: the backend's AUTH_MODE=dev trusts this header. Replaced by a Cognito token later.
+const devUserId = import.meta.env.VITE_DEV_USER_ID as string | undefined
+
+async function request(method: string, path: string, body?: unknown): Promise<unknown> {
+  let response: Response
+  try {
+    response = await fetch(baseUrl + path, {
+      method,
+      headers: {
+        ...(body !== undefined && { 'content-type': 'application/json' }),
+        ...(devUserId && { 'x-dev-user-id': devUserId }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError('The server could not be reached.')
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      response.status === 404 ? 'This application no longer exists.' : 'The server rejected the request.',
+      response.status,
+    )
+  }
+  return response.status === 204 ? undefined : response.json()
+}
+
+/** Keeps only what the UI uses (the API also returns createdAt and updatedAt). */
+function toApplication(raw: any): Application {
+  return {
+    id: raw.id,
+    role: raw.role,
+    company: raw.company,
+    salary: raw.salary,
+    status: raw.status,
+    foundAt: raw.foundAt,
+    notes: raw.notes,
+    dateApplied: raw.dateApplied,
+    archived: raw.archived,
+  }
+}
+
+export const httpApi: Api = {
+  async list() {
+    const data = (await request('GET', '/applications')) as unknown[]
+    return data.map(toApplication)
+  },
+
+  async create(draft) {
+    return toApplication(await request('POST', '/applications', draft))
+  },
+
+  async update(id, patch) {
+    return toApplication(await request('PATCH', `/applications/${id}`, patch))
+  },
+
+  async archive(id) {
+    return toApplication(await request('PATCH', `/applications/${id}`, { archived: true }))
+  },
+
+  async remove(id) {
+    await request('DELETE', `/applications/${id}`)
+  },
+}

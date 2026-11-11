@@ -10,6 +10,7 @@
 
 import { seedApplications } from '../data/seed'
 import type { Application, ApplicationDraft } from '../types'
+import { ApiError, type Api } from './types'
 
 type Scenario = 'empty' | 'loading' | 'load-error' | 'save-error' | null
 
@@ -27,11 +28,9 @@ let database: Application[] = scenario === 'empty' ? [] : seedApplications.map((
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
-export class ApiError extends Error {}
-
 const clone = (app: Application): Application => ({ ...app })
 
-export const api = {
+export const mockApi: Api = {
   /** `attempt` is 1 for the first request and increases with each user-triggered retry. */
   async list(attempt = 1): Promise<Application[]> {
     if (scenario === 'loading') return new Promise<never>(() => {})
