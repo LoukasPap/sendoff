@@ -1,3 +1,4 @@
+import cors from 'cors'
 import express, { type Express } from 'express'
 import { createAuthMiddleware } from './auth.ts'
 import type { Config } from './config.ts'
@@ -8,6 +9,15 @@ import { applicationsRouter } from './routes/applications.ts'
 export function buildApp(config: Config, repository: ApplicationRepository): Express {
   const app = express()
   app.disable('x-powered-by')
+  // Before auth: browsers send the preflight OPTIONS request without credentials.
+  app.use(
+    cors({
+      origin: config.CORS_ORIGINS,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      allowedHeaders: ['content-type', 'authorization', 'x-dev-user-id'],
+      maxAge: 600,
+    }),
+  )
   app.use(express.json({ limit: '100kb' }))
 
   // Public: used by Docker, load balancers and monitoring.

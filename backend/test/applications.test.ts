@@ -117,6 +117,29 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     assert.equal((await call('alice', 'PATCH', '/applications/not-an-id', { status: 'Offer' })).status, 400)
   })
 
+  test('CORS allows the configured origin only, including the preflight', async () => {
+    const preflight = (origin: string) =>
+      fetch(`${base}/applications`, {
+        method: 'OPTIONS',
+        headers: {
+          origin,
+          'access-control-request-method': 'PATCH',
+          'access-control-request-headers': 'content-type,x-dev-user-id',
+        },
+      })
+
+    const allowed = await preflight('http://localhost:5173')
+    assert.equal(allowed.status, 204)
+    assert.equal(allowed.headers.get('access-control-allow-origin'), 'http://localhost:5173')
+    assert.match(allowed.headers.get('access-control-allow-methods') ?? '', /PATCH/)
+
+    const denied = await preflight('https://evil.example')
+    assert.equal(denied.headers.get('access-control-allow-origin'), null)
+
+    const simple = await fetch(`${base}/health`, { headers: { origin: 'http://localhost:5173' } })
+    assert.equal(simple.headers.get('access-control-allow-origin'), 'http://localhost:5173')
+  })
+
   test('unknown routes and malformed JSON are handled', async () => {
     assert.equal((await call('alice', 'GET', '/nope')).status, 404)
     const res = await fetch(`${base}/applications`, {
