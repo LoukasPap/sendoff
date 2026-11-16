@@ -13,6 +13,8 @@ const envSchema = z
     TABLE_NAME: z.string().min(1).default('applications'),
     /** Set to point the SDK at LocalStack or DynamoDB Local. Leave unset on AWS. */
     DYNAMODB_ENDPOINT: z.url().optional(),
+    SNS_TOPIC_ARN: z.string().min(1).optional(),
+    SNS_ENDPOINT: z.url().optional(),
     /** `cognito` verifies real Cognito tokens. `dev` trusts an `x-dev-user-id` header (never in production). */
     AUTH_MODE: z.enum(['cognito', 'dev']).default('cognito'),
     COGNITO_USER_POOL_ID: z.string().min(1).optional(),
