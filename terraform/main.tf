@@ -15,18 +15,55 @@ resource "aws_dynamodb_table" "applications" {
   }
 }
 
-resource "aws_sqs_queue" "send" {
-  name = "send-queue"
+# API publishes to this topic
+resource "aws_sns_topic" "events" {
+  name = "application-events"
 }
 
-resource "aws_sns_topic" "send" {
-  name = "send-topic"
+# Delivers message from events topic to the events queue
+resource "aws_sns_topic_subscription" "events_to_queue" {
+  topic_arn            = aws_sns_topic.events.arn
+  protocol             = "sqs"
+  endpoint             = aws_sqs_queue.events.arn
+  raw_message_delivery = true
 }
 
-resource "aws_sns_topic_subscription" "send_to_queue" {
-  topic_arn = aws_sns_topic.send.arn
-  protocol  = "sqs"
-  endpoint  = aws_sqs_queue.send.arn
+# The events queue is subscribed to the events topic and consumes messages from it
+resource "aws_sqs_queue" "events" {
+  name = "application-events-worker"
+
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.events_dlq.arn
+    maxReceiveCount     = 3
+  })
+
+  visibility_timeout_seconds = 60
+}
+
+resource "aws_sqs_queue_policy" "events" {
+  queue_url = aws_sqs_queue.events.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Service = "sns.amazonaws.com"
+      }
+      Action   = "sqs:SendMessage"
+      Resource = aws_sqs_queue.events.arn
+      Condition = {
+        ArnEquals = {
+          "aws:SourceArn" = aws_sns_topic.events.arn
+        }
+      }
+    }]
+  })
+}
+
+# The dead letter queue for failed messages from the events queue
+resource "aws_sqs_queue" "events_dlq" {
+  name = "events-dlq"
 }
 
 resource "aws_cognito_user_pool" "main" {

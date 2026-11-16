@@ -1,9 +1,9 @@
 output "queue_url" {
-  value = aws_sqs_queue.send.url
+  value = aws_sqs_queue.events.url
 }
 
 output "topic_arn" {
-  value = aws_sns_topic.send.arn
+  value = aws_sns_topic.events.arn
 }
 
 output "user_pool_id" {
