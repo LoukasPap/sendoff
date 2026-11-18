@@ -5,8 +5,9 @@ import type { Config } from './config.ts'
 import { errorHandler, notFound } from './errors.ts'
 import type { ApplicationRepository } from './repository.ts'
 import { applicationsRouter } from './routes/applications.ts'
+import type { EventPublisher } from './events.ts'
 
-export function buildApp(config: Config, repository: ApplicationRepository): Express {
+export function buildApp(config: Config, repository: ApplicationRepository, publisher: EventPublisher): Express {
   const app = express()
   app.disable('x-powered-by')
   // Before auth: browsers send the preflight OPTIONS request without credentials.
@@ -25,7 +26,7 @@ export function buildApp(config: Config, repository: ApplicationRepository): Exp
     res.json({ status: 'ok' })
   })
 
-  app.use('/applications', createAuthMiddleware(config), applicationsRouter(repository))
+  app.use('/applications', createAuthMiddleware(config), applicationsRouter(repository, publisher))
 
   app.use(notFound)
   app.use(errorHandler)

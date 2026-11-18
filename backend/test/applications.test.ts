@@ -5,6 +5,7 @@ import { CreateTableCommand, DeleteTableCommand } from '@aws-sdk/client-dynamodb
 import { buildApp } from '../src/build-app.ts'
 import { loadConfig } from '../src/config.ts'
 import { createApplicationRepository, createDocumentClient } from '../src/repository.ts'
+import { noopPublisher } from '../src/events.ts'
 
 // Needs a DynamoDB endpoint, e.g. DYNAMODB_ENDPOINT=http://localhost:8765 npm test
 const endpoint = process.env.DYNAMODB_ENDPOINT
@@ -41,7 +42,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
         ],
       }),
     )
-    server = buildApp(config, createApplicationRepository(client, tableName)).listen(0)
+    server = buildApp(config, createApplicationRepository(client, tableName), noopPublisher).listen(0)
     base = `http://localhost:${(server.address() as AddressInfo).port}`
   })
 
