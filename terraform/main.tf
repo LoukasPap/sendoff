@@ -15,6 +15,24 @@ resource "aws_dynamodb_table" "applications" {
   }
 }
 
+resource "aws_dynamodb_table" "application_activity" {
+  name         = "application-activity"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "userId"
+  range_key    = "eventId"
+
+  attribute {
+    name = "userId"
+    type = "S"
+  }
+
+  attribute {
+    name = "eventId"
+    type = "S"
+  }
+
+}
+
 # API publishes to this topic
 resource "aws_sns_topic" "events" {
   name = "application-events"
