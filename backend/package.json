@@ -8,6 +8,7 @@
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1162.0",
     "@aws-sdk/client-sns": "^3.1169.0",
+    "@aws-sdk/client-sqs": "^3.1173.0",
     "@aws-sdk/lib-dynamodb": "^3.1162.0",
     "aws-jwt-verify": "^5.2.1",
     "cors": "^2.8.6",
@@ -23,6 +24,7 @@
     "dev": "node --watch --env-file-if-exists=.env app.ts",
     "start": "node app.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --env-file-if-exists=.env test/"
+    "test": "node --test --env-file-if-exists=.env test/",
+    "worker": "node --watch --env-file-if-exists=.env worker.ts"
   }
 }

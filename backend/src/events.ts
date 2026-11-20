@@ -1,21 +1,7 @@
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns";
 import { ulid } from "ulid";
 import type { Config } from "./config.ts";
-
-export type ApplicationEventType =
-  | "application.created"
-  | "application.updated"
-  | "application.deleted"
-  | "application.archived";
-
-export interface ApplicationEvent {
-  eventId: string;
-  type: ApplicationEventType;
-  occurredAt: string;
-  userId: string;
-  applicationId: string;
-  data?: Record<string, unknown>;
-}
+import type { ApplicationEvent, ApplicationEventType } from "./schemas.ts";
 
 export interface EventPublisher {
   publish(event: ApplicationEvent): Promise<void>;
@@ -72,6 +58,7 @@ export function createPublisher(
       credentials: { accessKeyId: "test", secretAccessKey: "test" },
     }),
   });
+
 
   return createSnsPublisher(client, config.SNS_TOPIC_ARN);
 }
