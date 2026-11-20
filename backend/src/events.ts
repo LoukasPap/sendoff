@@ -1,7 +1,10 @@
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns";
-import { ulid } from "ulid";
+import { monotonicFactory } from "ulid";
 import type { Config } from "./config.ts";
 import type { ApplicationEvent, ApplicationEventType } from "./schemas.ts";
+
+// Plain ulid() sorts randomly within the same millisecond; this keeps ids increasing.
+const ulid = monotonicFactory();
 
 export interface EventPublisher {
   publish(event: ApplicationEvent): Promise<void>;
