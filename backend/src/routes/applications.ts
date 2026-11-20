@@ -14,10 +14,7 @@ import {
  * the client would see an error for something that worked, and a retry would duplicate it.
  * Log and carry on. (The proper fix for losing events is an outbox / DynamoDB Streams.)
  */
-async function publishSafely(
-  publisher: EventPublisher,
-  event: ApplicationEvent,
-): Promise<void> {
+async function publishSafely(publisher: EventPublisher, event: ApplicationEvent): Promise<void> {
   try {
     await publisher.publish(event)
   } catch (error) {
@@ -26,10 +23,7 @@ async function publishSafely(
 }
 
 /** Every handler passes `req.userId` (from the verified token) into the repository. */
-export function applicationsRouter(
-  repository: ApplicationRepository,
-  publisher: EventPublisher,
-): Router {
+export function applicationsRouter(repository: ApplicationRepository, publisher: EventPublisher): Router {
   const router = Router()
 
   router.get('/', async (req, res) => {
@@ -39,10 +33,7 @@ export function applicationsRouter(
   router.post('/', async (req, res) => {
     const data = createApplicationSchema.parse(req.body)
     const created = await repository.create(req.userId, data)
-    await publishSafely(
-      publisher,
-      newEvent('application.created', req.userId, created.id, data),
-    )
+    await publishSafely(publisher, newEvent('application.created', req.userId, created.id, data))
     res.status(201).json(created)
   })
 
@@ -52,8 +43,7 @@ export function applicationsRouter(
     const patch = updateApplicationSchema.parse(req.body)
     const updated = await repository.update(req.userId, id, patch)
     if (!updated) throw new HttpError(404, 'Application not found.')
-    const type =
-      patch.archived === true ? 'application.archived' : 'application.updated'
+    const type = patch.archived === true ? 'application.archived' : 'application.updated'
     await publishSafely(publisher, newEvent(type, req.userId, id, patch))
     res.json(updated)
   })
@@ -62,10 +52,7 @@ export function applicationsRouter(
     const id = applicationIdSchema.parse(req.params.id)
     const removed = await repository.remove(req.userId, id)
     if (!removed) throw new HttpError(404, 'Application not found.')
-    await publishSafely(
-      publisher,
-      newEvent('application.deleted', req.userId, id),
-    )
+    await publishSafely(publisher, newEvent('application.deleted', req.userId, id))
     res.status(204).end()
   })
 

@@ -24,25 +24,15 @@ export type CreateApplication = z.infer<typeof createApplicationSchema>
 export const updateApplicationSchema = z
   .object({ ...fields, archived: z.boolean() })
   .partial()
-  .refine(
-    (patch) => Object.keys(patch).length > 0,
-    'Send at least one field to update.',
-  )
+  .refine((patch) => Object.keys(patch).length > 0, 'Send at least one field to update.')
 export type UpdateApplication = z.infer<typeof updateApplicationSchema>
 
 /** A ULID: 26 characters of Crockford base32. */
-export const applicationIdSchema = z
-  .string()
-  .regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, 'Invalid application id.')
+export const applicationIdSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, 'Invalid application id.')
 
 export const applicationEventSchema = z.object({
   eventId: z.string().min(1),
-  type: z.enum([
-    'application.created',
-    'application.updated',
-    'application.deleted',
-    'application.archived',
-  ]),
+  type: z.enum(['application.created', 'application.updated', 'application.deleted', 'application.archived']),
   occurredAt: z.iso.datetime(),
   userId: z.string().min(1),
   applicationId: z.string().min(1),

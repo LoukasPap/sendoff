@@ -22,7 +22,12 @@ const valid = {
 }
 
 describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run' }, () => {
-  const config = loadConfig({ AUTH_MODE: 'dev', NODE_ENV: 'test', TABLE_NAME: tableName, DYNAMODB_ENDPOINT: endpoint })
+  const config = loadConfig({
+    AUTH_MODE: 'dev',
+    NODE_ENV: 'test',
+    TABLE_NAME: tableName,
+    DYNAMODB_ENDPOINT: endpoint,
+  })
   const client = createDocumentClient(config)
   let server: ReturnType<ReturnType<typeof buildApp>['listen']>
   let base = ''
@@ -57,7 +62,10 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
   const call = (user: string | null, method: string, path: string, body?: unknown) =>
     fetch(base + path, {
       method,
-      headers: { 'content-type': 'application/json', ...(user && { 'x-dev-user-id': user }) },
+      headers: {
+        'content-type': 'application/json',
+        ...(user && { 'x-dev-user-id': user }),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     }) as Promise<Reply>
 
@@ -67,7 +75,11 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
   })
 
   test('create, list, patch, archive and delete', async () => {
-    const created = await call('alice', 'POST', '/applications', { ...valid, userId: 'mallory', archived: true })
+    const created = await call('alice', 'POST', '/applications', {
+      ...valid,
+      userId: 'mallory',
+      archived: true,
+    })
     assert.equal(created.status, 201)
     const app = await created.json()
     assert.match(app.id, /^[0-9A-HJKMNP-TV-Z]{26}$/)
@@ -75,16 +87,24 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     assert.equal('userId' in app, false, 'owner is not exposed')
 
     const list = await (await call('alice', 'GET', '/applications')).json()
-    assert.deepEqual(list.map((a: { id: string }) => a.id), [app.id])
+    assert.deepEqual(
+      list.map((a: { id: string }) => a.id),
+      [app.id],
+    )
 
-    const patched = await call('alice', 'PATCH', `/applications/${app.id}`, { status: 'Interview', salary: null })
+    const patched = await call('alice', 'PATCH', `/applications/${app.id}`, {
+      status: 'Interview',
+      salary: null,
+    })
     assert.equal(patched.status, 200)
     const after = await patched.json()
     assert.equal(after.status, 'Interview')
     assert.equal(after.salary, null)
     assert.equal(after.company, 'Acme', 'other fields are untouched')
 
-    await call('alice', 'PATCH', `/applications/${app.id}`, { archived: true })
+    await call('alice', 'PATCH', `/applications/${app.id}`, {
+      archived: true,
+    })
     assert.deepEqual(await (await call('alice', 'GET', '/applications')).json(), [])
 
     assert.equal((await call('alice', 'DELETE', `/applications/${app.id}`)).status, 204)
@@ -115,7 +135,14 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
       assert.equal((await call('alice', 'POST', '/applications', body)).status, 400, JSON.stringify(body))
     }
     assert.equal((await call('alice', 'PATCH', '/applications/01JC8K3M2XQ7H4N9V5T6R0ABCD', {})).status, 400)
-    assert.equal((await call('alice', 'PATCH', '/applications/not-an-id', { status: 'Offer' })).status, 400)
+    assert.equal(
+      (
+        await call('alice', 'PATCH', '/applications/not-an-id', {
+          status: 'Offer',
+        })
+      ).status,
+      400,
+    )
   })
 
   test('CORS allows the configured origin only, including the preflight', async () => {
@@ -137,7 +164,9 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     const denied = await preflight('https://evil.example')
     assert.equal(denied.headers.get('access-control-allow-origin'), null)
 
-    const simple = await fetch(`${base}/health`, { headers: { origin: 'http://localhost:5173' } })
+    const simple = await fetch(`${base}/health`, {
+      headers: { origin: 'http://localhost:5173' },
+    })
     assert.equal(simple.headers.get('access-control-allow-origin'), 'http://localhost:5173')
   })
 
@@ -145,7 +174,10 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     assert.equal((await call('alice', 'GET', '/nope')).status, 404)
     const res = await fetch(`${base}/applications`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-dev-user-id': 'alice' },
+      headers: {
+        'content-type': 'application/json',
+        'x-dev-user-id': 'alice',
+      },
       body: '{not json',
     })
     assert.equal(res.status, 400)

@@ -19,7 +19,10 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ZodError) {
     res.status(400).json({
       error: 'Invalid request.',
-      issues: error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+      issues: error.issues.map((issue) => ({
+        path: issue.path.join('.'),
+        message: issue.message,
+      })),
     })
     return
   }

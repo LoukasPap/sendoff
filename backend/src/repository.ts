@@ -1,11 +1,5 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb'
-import {
-  DeleteCommand,
-  DynamoDBDocumentClient,
-  PutCommand,
-  QueryCommand,
-  UpdateCommand,
-} from '@aws-sdk/lib-dynamodb'
+import { DeleteCommand, DynamoDBDocumentClient, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { ulid } from 'ulid'
 import type { Config } from './config.ts'
 import type { CreateApplication, UpdateApplication } from './schemas.ts'
@@ -37,7 +31,10 @@ export function createDocumentClient(config: Pick<Config, 'AWS_REGION' | 'DYNAMO
   const client = new DynamoDBClient({
     region: config.AWS_REGION,
     // Local emulators accept any credentials; on AWS the SDK finds the role itself.
-    ...(local && { endpoint: local, credentials: { accessKeyId: 'test', secretAccessKey: 'test' } }),
+    ...(local && {
+      endpoint: local,
+      credentials: { accessKeyId: 'test', secretAccessKey: 'test' },
+    }),
   })
   return DynamoDBDocumentClient.from(client)
 }
@@ -46,10 +43,7 @@ function toApplication({ userId: _owner, ...application }: ApplicationItem): App
   return application
 }
 
-export function createApplicationRepository(
-  client: DynamoDBDocumentClient,
-  tableName: string,
-): ApplicationRepository {
+export function createApplicationRepository(client: DynamoDBDocumentClient, tableName: string): ApplicationRepository {
   return {
     async list(userId) {
       const items: ApplicationItem[] = []
@@ -81,7 +75,11 @@ export function createApplicationRepository(
         updatedAt: now,
       }
       await client.send(
-        new PutCommand({ TableName: tableName, Item: item, ConditionExpression: 'attribute_not_exists(id)' }),
+        new PutCommand({
+          TableName: tableName,
+          Item: item,
+          ConditionExpression: 'attribute_not_exists(id)',
+        }),
       )
       return toApplication(item)
     },
