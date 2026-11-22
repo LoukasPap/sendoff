@@ -81,7 +81,7 @@ resource "aws_sqs_queue_policy" "events" {
 
 # The dead letter queue for failed messages from the events queue
 resource "aws_sqs_queue" "events_dlq" {
-  name = "events-dlq"
+  name                      = "events-dlq"
   message_retention_seconds = 1209600 # 14 days
 }
 
