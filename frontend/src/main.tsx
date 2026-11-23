@@ -3,15 +3,23 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import './index.css'
 import App from './App.tsx'
+import { completeSignIn } from './api/auth'
 import { AnnouncerProvider } from './state/announcer.tsx'
 import { ThemeProvider } from './state/theme.tsx'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ThemeProvider>
-      <AnnouncerProvider>
-        <App />
-      </AnnouncerProvider>
-    </ThemeProvider>
-  </StrictMode>,
-)
+// Coming back from the sign-in page, the tokens must be stored before the first render,
+// so the app starts out already knowing who is signed in.
+// The sign-in popup shows only a closing message, never the app.
+const inPopup = await completeSignIn()
+
+if (!inPopup) {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ThemeProvider>
+        <AnnouncerProvider>
+          <App />
+        </AnnouncerProvider>
+      </ThemeProvider>
+    </StrictMode>,
+  )
+}

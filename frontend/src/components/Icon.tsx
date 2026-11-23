@@ -1,7 +1,8 @@
 import { useTheme } from '../state/theme'
 
 // Icons are the SVGs exported from Figma. Where the dark overview has its own export it
-// is used; otherwise the light file already reads on both themes.
+// is used; otherwise the light file already reads on both themes. `google` is Google's own
+// logo and keeps its brand colors in both.
 const icons = import.meta.glob('../assets/icons/*/*.svg', {
   eager: true,
   query: '?url',
@@ -32,6 +33,7 @@ const SIZES = {
   more: 16,
   archive: 16,
   trash: 16,
+  google: 18,
 } as const
 
 export type IconName = keyof typeof SIZES

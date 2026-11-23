@@ -1,20 +1,22 @@
 // Talks to the real backend (see backend/). Selected by `VITE_API_URL` in `./index.ts`.
 
 import type { Application } from '../types'
+import { getAccessToken } from './auth'
 import { ApiError, type Api } from './types'
 
 const baseUrl = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '')
-// Dev-only: the backend's AUTH_MODE=dev trusts this header. Replaced by a Cognito token later.
+// Dev-only: the backend's AUTH_MODE=dev trusts this header. Used only when nobody is signed in.
 const devUserId = import.meta.env.VITE_DEV_USER_ID as string | undefined
 
 async function request(method: string, path: string, body?: unknown): Promise<unknown> {
   let response: Response
   try {
+    const token = await getAccessToken()
     response = await fetch(baseUrl + path, {
       method,
       headers: {
         ...(body !== undefined && { 'content-type': 'application/json' }),
-        ...(devUserId && { 'x-dev-user-id': devUserId }),
+        ...(token ? { authorization: `Bearer ${token}` } : devUserId && { 'x-dev-user-id': devUserId }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })

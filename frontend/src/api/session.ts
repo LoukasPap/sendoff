@@ -1,9 +1,10 @@
+import { hasTokens } from './auth'
+
 /**
  * Whether the visitor is signed in. Guests use localStorage, signed-in users use the backend.
  *
- * Placeholder until Cognito sign-in exists: the dev user id from `.env` counts as signed in,
- * which keeps the existing "run against the backend" setup working.
+ * The dev user id from `.env` also counts, for running against a backend with AUTH_MODE=dev.
  */
 export function isSignedIn(): boolean {
-  return Boolean(import.meta.env.VITE_DEV_USER_ID)
+  return hasTokens() || Boolean(import.meta.env.VITE_DEV_USER_ID)
 }

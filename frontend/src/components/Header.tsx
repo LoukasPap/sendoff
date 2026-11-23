@@ -1,9 +1,21 @@
+import { useState } from 'react'
+import { authConfigured, currentUser, signIn, signOut } from '../api/auth'
 import { useTheme } from '../state/theme'
 import { Icon } from './Icon'
 import styles from './Header.module.css'
 
+/** "Ada Lovelace" -> "AL"; with no name, the first two letters of the email. */
+function initials(name: string | undefined, email: string): string {
+  const words = name?.split(/\s+/).filter(Boolean) ?? []
+  if (words.length === 0) return email.slice(0, 2).toUpperCase()
+  return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase()
+}
+
 export function Header() {
   const { theme, setTheme } = useTheme()
+  // Signing in and out both leave the page, so this is read once per page load.
+  const [user] = useState(currentUser)
+  const [photoFailed, setPhotoFailed] = useState(false)
 
   return (
     <header className={styles.header}>
@@ -23,7 +35,7 @@ export function Header() {
       </div>
 
       <div className={styles.right}>
-        <span className={styles.workspace}>Personal workspace</span>
+        <span className={styles.workspace}>{user ? 'Synced to your account' : 'Saved in this browser'}</span>
         <div className={styles.switch} role="group" aria-label="Appearance">
           <button
             type="button"
@@ -44,9 +56,38 @@ export function Header() {
             <Icon name="moon" />
           </button>
         </div>
-        <span className={styles.profile} role="img" aria-label="Profile: JD">
-          JD
-        </span>
+        {user ? (
+          <>
+            <span
+              className={styles.profile}
+              role="img"
+              aria-label={`Signed in as ${user.name ?? user.email}`}
+              title={user.email}
+            >
+              {user.picture && !photoFailed ? (
+                <img
+                  className={styles.photo}
+                  src={user.picture}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setPhotoFailed(true)}
+                />
+              ) : (
+                initials(user.name, user.email)
+              )}
+            </span>
+            <button type="button" className="btn" onClick={signOut}>
+              Sign out
+            </button>
+          </>
+        ) : (
+          authConfigured && (
+            <button type="button" className="btn" onClick={() => void signIn()}>
+              <Icon name="google" />
+              Sign in with Google
+            </button>
+          )
+        )}
       </div>
     </header>
   )
