@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import styles from './App.module.css'
 import { ApplicationsTable, type RowNotice } from './components/ApplicationsTable'
+import { GuestImportDialog } from './components/GuestImportDialog'
 import { Header } from './components/Header'
 import { Icon } from './components/Icon'
 import { Toolbar } from './components/Toolbar'
@@ -61,6 +62,26 @@ export default function App() {
     // Only filter changes should announce, not edits that happen to move rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, status, loadState])
+
+  // Tell the user what became of the applications saved in this browser, when they signed in.
+  const { importResult, reload } = store
+  useEffect(() => {
+    if (!importResult) return
+    if (importResult.kind === 'success') {
+      const message = `Imported ${pluralise(importResult.count, 'application')} from this browser.`
+      // Reacting to the import finishing: it happens outside React, so it can only arrive here.
+      // oxlint-disable-next-line react/set-state-in-effect
+      setNotice({ kind: 'success', message })
+      announce(message)
+    } else {
+      setNotice({
+        kind: 'error',
+        message:
+          'Couldn’t import the applications saved in this browser. They are still there and will be tried again.',
+        retry: reload,
+      })
+    }
+  }, [importResult, reload, announce])
 
   useEffect(() => {
     if (!notice) return
@@ -142,7 +163,10 @@ export default function App() {
           />
 
           {notice && (
-            <div className={`${styles.notice} ${notice.kind === 'error' ? styles.noticeError : ''}`} role={notice.kind === 'error' ? 'alert' : undefined}>
+            <div
+              className={`${styles.notice} ${notice.kind === 'error' ? styles.noticeError : ''}`}
+              role={notice.kind === 'error' ? 'alert' : undefined}
+            >
               <Icon name={notice.kind === 'error' ? 'info' : 'check'} />
               <span>{notice.message}</span>
               <span className={styles.noticeActions}>
@@ -191,6 +215,16 @@ export default function App() {
           </p>
         </div>
       </main>
+
+      {store.guestPrompt !== null && (
+        <GuestImportDialog
+          count={store.guestPrompt}
+          busy={store.guestBusy}
+          onImport={store.importGuest}
+          onDiscard={store.discardGuest}
+          onLater={store.postponeGuest}
+        />
+      )}
     </div>
   )
 }

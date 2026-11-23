@@ -30,6 +30,17 @@ function write(applications: Application[]): void {
   }
 }
 
+/** Everything saved in this browser, for moving it to the account after sign-in. */
+export const readGuestApplications = read
+
+export function clearGuestApplications(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage blocked: nothing was saved here to begin with.
+  }
+}
+
 function change(id: string, patch: Partial<Application>): Application {
   const applications = read()
   const current = applications.find((a) => a.id === id)

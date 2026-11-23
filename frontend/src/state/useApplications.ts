@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
+import { hasTokens } from '../api/auth'
+import { discardGuestApplications, guestApplicationCount, importGuestApplications } from '../api/importGuest'
 import type { Application, ApplicationDraft, FieldKey, FieldValue } from '../types'
 
 export type LoadState = 'loading' | 'error' | 'ready'
 
 export type RowAction = 'archive' | 'delete'
+
+export interface ImportResult {
+  kind: 'success' | 'error'
+  /** How many applications were added (success only). */
+  count: number
+}
 
 /**
  * A cell edit that has been committed but not yet persisted. It lives in the store, not
@@ -35,6 +43,12 @@ export function useApplications() {
   const [rowBusy, setRowBusy] = useState<Record<string, RowAction>>({})
   const rowBusyRef = useRef(rowBusy)
   const rowAttempts = useRef<Record<string, number>>({})
+  // What happened to the browser's applications on sign-in. A new object each time, so the
+  // page can announce a repeat of the same outcome.
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
+  // How many applications saved in this browser are waiting for the user to add or discard them.
+  const [guestPrompt, setGuestPrompt] = useState<number | null>(null)
+  const [guestBusy, setGuestBusy] = useState(false)
   const [pending, setPendingState] = useState<Record<string, PendingEdit>>({})
   const pendingRef = useRef(pending)
   // Archived records are kept by the API but never shown, so the rest of the app only sees these.
@@ -53,7 +67,31 @@ export function useApplications() {
   const load = useCallback(async (attempt: number) => {
     const token = ++loadToken.current
     try {
-      const data = await api.list(attempt)
+      let data = await api.list(attempt)
+      if (token !== loadToken.current) return
+
+      // Someone who just signed in may have applications saved in this browser from before.
+      const guest = hasTokens() ? guestApplicationCount() : 0
+      if (guest > 0) {
+        if (data.length > 0) {
+          // The account has its own applications, so what to do with these is the user's call.
+          setGuestPrompt(guest)
+        } else {
+          // A new account: nothing to merge with, so there is nothing to ask. A failure here must
+          // not hide the list; the applications stay in the browser and the next load tries again.
+          let count = 0
+          try {
+            count = await importGuestApplications()
+          } catch {
+            if (token === loadToken.current) setImportResult({ kind: 'error', count: 0 })
+          }
+          if (count > 0) {
+            data = await api.list(attempt)
+            if (token === loadToken.current) setImportResult({ kind: 'success', count })
+          }
+        }
+      }
+
       if (token !== loadToken.current) return
       setItems(data)
       setLoadState('ready')
@@ -61,6 +99,29 @@ export function useApplications() {
       if (token === loadToken.current) setLoadState('error')
     }
   }, [])
+
+  /** The user chose to bring the browser's applications into the account. */
+  const importGuest = useCallback(async () => {
+    setGuestBusy(true)
+    try {
+      const count = await importGuestApplications()
+      setItems(await api.list(1))
+      setImportResult({ kind: 'success', count })
+    } catch {
+      setImportResult({ kind: 'error', count: 0 })
+    } finally {
+      setGuestBusy(false)
+      setGuestPrompt(null)
+    }
+  }, [])
+
+  const discardGuest = useCallback(() => {
+    discardGuestApplications()
+    setGuestPrompt(null)
+  }, [])
+
+  /** Closes the question without answering it: the applications stay here until the next visit. */
+  const postponeGuest = useCallback(() => setGuestPrompt(null), [])
 
   useEffect(() => {
     // Initial fetch: the state it sets arrives after the awaited request, not synchronously.
@@ -157,6 +218,12 @@ export function useApplications() {
   return {
     loadState,
     items,
+    importResult,
+    guestPrompt,
+    guestBusy,
+    importGuest,
+    discardGuest,
+    postponeGuest,
     pending,
     rowBusy,
     reload,

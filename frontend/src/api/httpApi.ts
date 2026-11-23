@@ -48,6 +48,11 @@ function toApplication(raw: any): Application {
   }
 }
 
+/** Adds applications made as a guest, keeping their ids. Ids the account already has are skipped. */
+export async function importApplications(items: Application[]): Promise<{ imported: number; skipped: number }> {
+  return (await request('POST', '/applications/import', items)) as { imported: number; skipped: number }
+}
+
 export const httpApi: Api = {
   async list() {
     const data = (await request('GET', '/applications')) as unknown[]
