@@ -89,9 +89,27 @@ resource "aws_cognito_user_pool" "main" {
   name = "sendoff"
 }
 
+data "aws_region" "current" {}
+
+# The hosted sign-in page the browser is sent to.
+resource "aws_cognito_user_pool_domain" "main" {
+  count        = var.hosted_ui_domain_prefix == null ? 0 : 1
+  domain       = var.hosted_ui_domain_prefix
+  user_pool_id = aws_cognito_user_pool.main.id
+}
+
 resource "aws_cognito_user_pool_client" "web" {
   name         = "sendoff-web"
   user_pool_id = aws_cognito_user_pool.main.id
+
+  # Browser sign-in: authorization code flow with PKCE. The client has no secret,
+  # because a secret in a browser app is not secret.
+  allowed_oauth_flows_user_pool_client = length(var.callback_urls) > 0
+  allowed_oauth_flows                  = length(var.callback_urls) > 0 ? ["code"] : []
+  allowed_oauth_scopes                 = length(var.callback_urls) > 0 ? ["openid", "email", "profile"] : []
+  callback_urls                        = var.callback_urls
+  logout_urls                          = var.logout_urls
+  supported_identity_providers         = ["COGNITO"]
 
   token_validity_units {
     access_token  = "hours"

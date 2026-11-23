@@ -18,6 +18,10 @@ output "user_pool_client_id" {
   value = aws_cognito_user_pool_client.web.id
 }
 
+output "hosted_ui_domain" {
+  value = var.hosted_ui_domain_prefix == null ? null : "${var.hosted_ui_domain_prefix}.auth.${data.aws_region.current.name}.amazoncognito.com"
+}
+
 output "activity_table_name" {
   value = aws_dynamodb_table.application_activity.name
 }

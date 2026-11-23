@@ -1,5 +1,10 @@
 module "sendoff" {
   source = "../modules/sendoff"
+
+  hosted_ui_domain_prefix = "sendoff-118697848619"
+  # The deployed frontend URL gets added here in step 9.
+  callback_urls = ["http://localhost:5173/auth/callback"]
+  logout_urls   = ["http://localhost:5173/"]
 }
 
 output "queue_url" {
@@ -20,6 +25,10 @@ output "user_pool_id" {
 
 output "user_pool_client_id" {
   value = module.sendoff.user_pool_client_id
+}
+
+output "hosted_ui_domain" {
+  value = module.sendoff.hosted_ui_domain
 }
 
 output "activity_table_name" {
