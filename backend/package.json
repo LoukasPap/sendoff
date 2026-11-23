@@ -25,6 +25,8 @@
     "start": "node app.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test --env-file-if-exists=.env test/",
-    "worker": "node --watch --env-file-if-exists=.env worker.ts"
+    "worker": "node --watch --env-file-if-exists=.env worker.ts",
+    "dev:aws": "node --watch --env-file=.env.aws app.ts",
+    "worker:aws": "node --watch --env-file=.env.aws worker.ts"
   }
 }
