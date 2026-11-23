@@ -4,8 +4,10 @@ import type { AddressInfo } from 'node:net'
 import { CreateTableCommand, DeleteTableCommand } from '@aws-sdk/client-dynamodb'
 import { buildApp } from '../src/build-app.ts'
 import { loadConfig } from '../src/config.ts'
+import { decodeTime, monotonicFactory } from 'ulid'
 import { createApplicationRepository, createDocumentClient } from '../src/repository.ts'
-import { noopPublisher } from '../src/events.ts'
+import type { EventPublisher } from '../src/events.ts'
+import type { ApplicationEvent } from '../src/schemas.ts'
 
 // Needs a DynamoDB endpoint, e.g. DYNAMODB_ENDPOINT=http://localhost:8765 npm test
 const endpoint = process.env.DYNAMODB_ENDPOINT
@@ -20,6 +22,16 @@ const valid = {
   notes: 'Phone screen on Friday',
   dateApplied: '2026-10-28',
 }
+
+// Remembers what the API announces, so the tests can check it.
+const published: ApplicationEvent[] = []
+const recordingPublisher: EventPublisher = {
+  async publish(event) {
+    published.push(event)
+  },
+}
+
+const newId = monotonicFactory()
 
 describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run' }, () => {
   const config = loadConfig({
@@ -47,7 +59,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
         ],
       }),
     )
-    server = buildApp(config, createApplicationRepository(client, tableName), noopPublisher).listen(0)
+    server = buildApp(config, createApplicationRepository(client, tableName), recordingPublisher).listen(0)
     base = `http://localhost:${(server.address() as AddressInfo).port}`
   })
 
@@ -143,6 +155,99 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
       ).status,
       400,
     )
+  })
+
+  describe('import', () => {
+    const made = (overrides = {}) => ({ id: newId(), ...valid, archived: false, ...overrides })
+
+    test('keeps the ids it is given and sets the timestamps from them', async () => {
+      const items = [made({ company: 'First' }), made({ company: 'Second', archived: true })]
+      const reply = await call('carol', 'POST', '/applications/import', items)
+      assert.equal(reply.status, 200)
+      assert.deepEqual(await reply.json(), { imported: 2, skipped: 0 })
+
+      // Archived ones are stored too, but the list never shows them.
+      const list = await (await call('carol', 'GET', '/applications')).json()
+      assert.deepEqual(
+        list.map((a: { id: string }) => a.id),
+        [items[0].id],
+      )
+      assert.equal(list[0].company, 'First')
+      assert.equal(list[0].createdAt, new Date(decodeTime(items[0].id)).toISOString())
+      assert.equal('userId' in list[0], false)
+    })
+
+    test('importing the same set twice adds nothing and overwrites nothing', async () => {
+      const item = made({ status: 'Applied' })
+      await call('dave', 'POST', '/applications/import', [item])
+      await call('dave', 'PATCH', `/applications/${item.id}`, { status: 'Offer' })
+
+      const again = await call('dave', 'POST', '/applications/import', [item, made()])
+      assert.deepEqual(await again.json(), { imported: 1, skipped: 1 })
+
+      const list = await (await call('dave', 'GET', '/applications')).json()
+      assert.equal(list.length, 2)
+      const kept = list.find((a: { id: string }) => a.id === item.id)
+      assert.equal(kept.status, 'Offer', 'the edit made after the first import survives')
+    })
+
+    test('two users can import the same id independently', async () => {
+      const item = made()
+      assert.deepEqual(await (await call('erin', 'POST', '/applications/import', [item])).json(), {
+        imported: 1,
+        skipped: 0,
+      })
+      assert.deepEqual(await (await call('frank', 'POST', '/applications/import', [item])).json(), {
+        imported: 1,
+        skipped: 0,
+      })
+    })
+
+    test('announces only what was added', async () => {
+      const item = made()
+      await call('gina', 'POST', '/applications/import', [item])
+      const fresh = made()
+      published.length = 0
+      await call('gina', 'POST', '/applications/import', [item, fresh])
+
+      assert.equal(published.length, 1)
+      assert.equal(published[0].type, 'application.created')
+      assert.equal(published[0].applicationId, fresh.id)
+      assert.equal(published[0].userId, 'gina')
+      assert.equal(published[0].data?.company, 'Acme')
+      assert.equal(published[0].data && 'id' in published[0].data, false)
+    })
+
+    test('an empty list is fine', async () => {
+      const reply = await call('hank', 'POST', '/applications/import', [])
+      assert.deepEqual(await reply.json(), { imported: 0, skipped: 0 })
+    })
+
+    test('rejects bad input with 400 and stores nothing', async () => {
+      const good = made()
+      const bad: unknown[] = [
+        { not: 'an array' },
+        [good, made({ id: 'not-an-id' })],
+        [good, made({ id: 'Z'.repeat(26) })], // first character too high for a ULID
+        [good, made({ id: undefined })],
+        [good, made({ role: '   ' })],
+        [good, made({ salary: -1 })],
+        [good, made({ archived: 'no' })],
+        Array.from({ length: 101 }, () => made()),
+      ]
+      for (const body of bad) {
+        assert.equal(
+          (await call('ivy', 'POST', '/applications/import', body)).status,
+          400,
+          JSON.stringify(body).slice(0, 80),
+        )
+      }
+      assert.deepEqual(await (await call('ivy', 'GET', '/applications')).json(), [])
+    })
+
+    test('needs a signed-in user', async () => {
+      assert.equal((await call(null, 'POST', '/applications/import', [made()])).status, 401)
+    })
   })
 
   test('CORS allows the configured origin only, including the preflight', async () => {

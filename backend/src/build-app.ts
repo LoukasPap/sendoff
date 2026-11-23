@@ -19,7 +19,8 @@ export function buildApp(config: Config, repository: ApplicationRepository, publ
       maxAge: 600,
     }),
   )
-  app.use(express.json({ limit: '100kb' }))
+  // Room for an import of MAX_IMPORT applications with long notes.
+  app.use(express.json({ limit: '2mb' }))
 
   // Public: used by Docker, load balancers and monitoring.
   app.get('/health', (_req, res) => {

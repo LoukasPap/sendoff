@@ -27,8 +27,23 @@ export const updateApplicationSchema = z
   .refine((patch) => Object.keys(patch).length > 0, 'Send at least one field to update.')
 export type UpdateApplication = z.infer<typeof updateApplicationSchema>
 
-/** A ULID: 26 characters of Crockford base32. */
-export const applicationIdSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, 'Invalid application id.')
+/**
+ * A ULID: 26 characters of Crockford base32. The first one is at most 7, because the
+ * timestamp is 48 bits; anything higher would make `decodeTime` throw.
+ */
+export const applicationIdSchema = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/, 'Invalid application id.')
+
+/** The most applications one import request may carry. The client sends larger sets in batches. */
+export const MAX_IMPORT = 100
+
+/**
+ * Body of `POST /applications/import`: applications made in the browser as a guest, which
+ * come with the ids the browser generated.
+ */
+export const importApplicationsSchema = z
+  .array(z.object({ id: applicationIdSchema, ...fields, archived: z.boolean() }))
+  .max(MAX_IMPORT)
+export type ImportApplication = z.infer<typeof importApplicationsSchema>[number]
 
 export const applicationEventSchema = z.object({
   eventId: z.string().min(1),

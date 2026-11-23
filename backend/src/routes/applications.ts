@@ -5,6 +5,7 @@ import type { ApplicationRepository } from '../repository.ts'
 import {
   applicationIdSchema,
   createApplicationSchema,
+  importApplicationsSchema,
   updateApplicationSchema,
   type ApplicationEvent,
 } from '../schemas.ts'
@@ -35,6 +36,22 @@ export function applicationsRouter(repository: ApplicationRepository, publisher:
     const created = await repository.create(req.userId, data)
     await publishSafely(publisher, newEvent('application.created', req.userId, created.id, data))
     res.status(201).json(created)
+  })
+
+  // Adds applications made in the browser as a guest, keeping their ids. Safe to repeat.
+  router.post('/import', async (req, res) => {
+    const items = importApplicationsSchema.parse(req.body)
+    const added = await repository.importMany(req.userId, items)
+    // Only what was added is announced. Parsing keeps just the fields of a created application.
+    await Promise.all(
+      added.map((app) =>
+        publishSafely(
+          publisher,
+          newEvent('application.created', req.userId, app.id, createApplicationSchema.parse(app)),
+        ),
+      ),
+    )
+    res.json({ imported: added.length, skipped: items.length - added.length })
   })
 
   // Archiving is a patch: { "archived": true }.
