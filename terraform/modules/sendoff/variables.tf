@@ -4,6 +4,19 @@ variable "hosted_ui_domain_prefix" {
   default     = null
 }
 
+variable "google_client_id" {
+  description = "Client id of the Google OAuth client. Null skips Google sign-in."
+  type        = string
+  default     = null
+}
+
+variable "google_client_secret" {
+  description = "Client secret of the Google OAuth client."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 variable "callback_urls" {
   description = "URLs Cognito may send the browser back to after sign-in."
   type        = list(string)

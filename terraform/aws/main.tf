@@ -2,6 +2,8 @@ module "sendoff" {
   source = "../modules/sendoff"
 
   hosted_ui_domain_prefix = "sendoff-118697848619"
+  google_client_id        = var.google_client_id
+  google_client_secret    = var.google_client_secret
   # The deployed frontend URL gets added here in step 9.
   callback_urls = ["http://localhost:5173/auth/callback"]
   logout_urls   = ["http://localhost:5173/"]

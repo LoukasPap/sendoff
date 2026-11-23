@@ -98,6 +98,25 @@ resource "aws_cognito_user_pool_domain" "main" {
   user_pool_id = aws_cognito_user_pool.main.id
 }
 
+# "Continue with Google" on the hosted sign-in page.
+resource "aws_cognito_identity_provider" "google" {
+  count         = var.google_client_id == null ? 0 : 1
+  user_pool_id  = aws_cognito_user_pool.main.id
+  provider_name = "Google"
+  provider_type = "Google"
+
+  provider_details = {
+    client_id        = var.google_client_id
+    client_secret    = var.google_client_secret
+    authorize_scopes = "openid email profile"
+  }
+
+  attribute_mapping = {
+    email    = "email"
+    username = "sub"
+  }
+}
+
 resource "aws_cognito_user_pool_client" "web" {
   name         = "sendoff-web"
   user_pool_id = aws_cognito_user_pool.main.id
@@ -109,7 +128,8 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_scopes                 = length(var.callback_urls) > 0 ? ["openid", "email", "profile"] : []
   callback_urls                        = var.callback_urls
   logout_urls                          = var.logout_urls
-  supported_identity_providers         = ["COGNITO"]
+  # Referencing the Google provider also makes Terraform create it first.
+  supported_identity_providers = concat(["COGNITO"], aws_cognito_identity_provider.google[*].provider_name)
 
   token_validity_units {
     access_token  = "hours"
