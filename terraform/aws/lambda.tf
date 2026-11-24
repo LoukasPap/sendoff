@@ -146,3 +146,19 @@ resource "aws_lambda_function" "worker" {
 
   depends_on = [aws_cloudwatch_log_group.worker]
 }
+
+# Lambda polls the queue and calls the worker with batches of messages.
+resource "aws_lambda_event_source_mapping" "worker" {
+  event_source_arn = module.sendoff.queue_arn
+  function_name    = aws_lambda_function.worker.arn
+  batch_size       = 10 # up to 10 messages per invocation
+
+  # Without this, one bad message would send the whole batch back to the queue.
+  # With it, only the ids handleBatch returns as batchItemFailures are retried.
+  function_response_types = ["ReportBatchItemFailures"]
+
+  # At most 5 workers at once, so a burst can't overwhelm DynamoDB. The minimum allowed is 2.
+  scaling_config {
+    maximum_concurrency = 5
+  }
+}
