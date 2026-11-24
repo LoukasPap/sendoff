@@ -25,3 +25,19 @@ output "hosted_ui_domain" {
 output "activity_table_name" {
   value = aws_dynamodb_table.application_activity.name
 }
+
+output "applications_table_name" {
+  value = aws_dynamodb_table.applications.name
+}
+
+output "applications_table_arn" {
+  value = aws_dynamodb_table.applications.arn
+}
+
+output "activity_table_arn" {
+  value = aws_dynamodb_table.application_activity.arn
+}
+
+output "queue_arn" {
+  value = aws_sqs_queue.events.arn
+}
