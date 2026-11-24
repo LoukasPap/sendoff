@@ -1,7 +1,9 @@
 locals {
   # Browser origins the API accepts. The deployed frontend's URL is added once it exists.
-  cors_origins = ["http://localhost:5173"]
-
+  cors_origins = [
+    "http://localhost:5173",
+    "https://${aws_cloudfront_distribution.frontend.domain_name}",
+  ]
   # Settings both functions read at startup (see backend/src/config.ts).
   common_env = {
     NODE_ENV             = "production"
