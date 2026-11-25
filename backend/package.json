@@ -1,4 +1,7 @@
 {
+  "name": "sendoff-backend",
+  "private": true,
+  "license": "UNLICENSED",
   "devDependencies": {
     "@types/aws-lambda": "^8.10.164",
     "@types/cors": "^2.8.19",
