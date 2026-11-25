@@ -1,32 +1,74 @@
 # sendoff
 
-A job-application tracker. Right now only the **frontend** exists, in `frontend/`: React 19 + TypeScript + Vite, with an in-memory mock API standing in for the backend that will come later.
+A job-application tracker: a spreadsheet-like table of the jobs you applied to, with inline editing, status tracking and notes. Use it as a guest (saved in your browser) or sign in with Google to keep your applications in the cloud.
 
-## Run it
+**Live:** https://d32w1nhhbiltvn.cloudfront.net
 
-```bash
-cd frontend
-npm install
-npm run dev        # http://localhost:5173
-npm run build      # typecheck + production build
-npm run lint       # oxlint
+## Architecture
+
+```
+Browser ── CloudFront ── S3 (React app)
+   │
+   └── API Gateway (HTTP API) ── Lambda "api" (Express) ── DynamoDB "applications"
+                                      │
+                                      └── SNS "events" ── SQS ── Lambda "worker" ── DynamoDB "application-activity"
+                                                           └── DLQ (failed messages)
+Sign-in: Cognito Hosted UI, Google only.
 ```
 
-## What it does
+- **Frontend** (`frontend/`): React 19, TypeScript, Vite. Guests use `localStorage`; on sign-in their applications are imported to the account.
+- **API** (`backend/`): Express 5 on Node, run on Lambda through `serverless-http`. Validates input with Zod, verifies Cognito access tokens, and stores applications in DynamoDB.
+- **Events**: every change publishes an event to SNS. A worker Lambda reads them from SQS and writes an activity log; messages that keep failing go to a dead-letter queue.
+- **Logging**: structured JSON logs with Pino, one line per request, tagged with the API Gateway request id, readable in CloudWatch Logs Insights.
+- **Infrastructure** (`terraform/`): everything is Terraform. `modules/sendoff` holds the shared resources (tables, SNS/SQS, Cognito), `aws/` adds Lambda, API Gateway, S3/CloudFront and the GitHub deploy role, and `local/` points the module at LocalStack.
+- **CI/CD** (`.github/workflows/ci.yml`): every pull request runs the backend tests against DynamoDB Local and builds the frontend. A merge to `main` deploys: GitHub Actions assumes an AWS role through OIDC (no stored AWS keys), runs `terraform apply`, and uploads the frontend.
 
-- Add an application with an in-table draft row (validation, Enter to add, Esc to cancel, confirm before discarding a dirty draft).
-- Edit any cell in place: Enter saves, Esc cancels, Tab / Shift+Tab saves and moves to the neighbouring cell.
-- Notes open in a floating editor (click, double-click or keyboard activation) that sits above the neighbouring rows, so the table never shifts. Text is centred; Enter adds a line, Ctrl/Cmd+Enter saves, clicking away saves, Esc discards.
-- Status is a listbox popover; the applied date opens a keyboard-navigable calendar dialog.
-- Search by role or company, filter by status tab, toggle date sort.
-- While a cell edit is being saved, a single "Saving…" indicator shows in the toolbar, left of "Salaries in EUR / year". Failed saves stay on the cell with Retry / Discard.
-- Each saved row has a ⋮ menu with **Archive** and **Delete** (delete asks for confirmation). Both act on the whole record, only one menu is open at a time, counts change only once the request succeeds, and a failure keeps the record and shows an error with Retry. Archived records are hidden from the table; archiving is separate from Status. Unsaved draft rows have no menu.
-- Light and dark theme (persisted in `localStorage`, applied before first paint).
-- Empty, loading, load-error and no-results states; screen-reader announcements for saves, filters and errors.
+## Features
 
-## Mock API scenarios
+- Add an application in an in-table draft row, with validation.
+- Edit any cell in place: Enter saves, Esc cancels, Tab / Shift+Tab moves to the next cell.
+- Notes open in a floating editor; status is a listbox popover; the applied date has a keyboard-navigable calendar.
+- Search by role or company, filter by status, sort by date.
+- Archive or delete a record from its ⋮ menu; failed saves keep the edit with Retry / Discard.
+- Light and dark theme, empty / loading / error states, and screen-reader announcements.
 
-Add `?scenario=` to the URL to exercise states:
+## Run it locally
+
+Needs Node 26, Docker and a LocalStack auth token (`LOCALSTACK_AUTH_TOKEN`).
+
+```bash
+# 1. Local AWS (LocalStack), Cognito emulator, Grafana, and the local Terraform apply
+docker compose up -d
+
+# 2. API on http://localhost:3001 and the event worker
+cd backend
+cp .env.example .env
+npm install
+npm run dev
+npm run worker      # in a second terminal
+
+# 3. Frontend on http://localhost:5173
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Locally the API runs with `AUTH_MODE=dev`, which trusts an `x-dev-user-id` header instead of a real sign-in. Without `VITE_API_URL` the frontend runs on an in-memory mock.
+
+### Useful commands
+
+| Where | Command | What it does |
+| --- | --- | --- |
+| `backend/` | `npm test` | Tests (Node test runner, needs DynamoDB on `DYNAMODB_ENDPOINT`) |
+| `backend/` | `npm run typecheck` | TypeScript check |
+| `backend/` | `npm run build` | Bundles both Lambdas with esbuild into `dist/` |
+| `frontend/` | `npm run build` | Typecheck and production build |
+| `frontend/` | `npm run lint` | oxlint |
+
+### Mock API scenarios
+
+Add `?scenario=` to the frontend URL to see states that are hard to reach otherwise:
 
 | Query | Effect |
 | --- | --- |
@@ -35,19 +77,36 @@ Add `?scenario=` to the URL to exercise states:
 | `?scenario=load-error` | First load fails; Retry succeeds |
 | `?scenario=save-error` | First save, archive or delete of each record fails; Retry succeeds |
 
-## Structure
+## Deploy
 
-Everything below lives in `frontend/`.
+Merging to `main` deploys automatically. To deploy by hand (needs AWS credentials and `terraform/aws/secrets.auto.tfvars`, see the `.example` file next to it):
 
-```
-src/
-  api/mockApi.ts        async in-memory API (swap for real fetch calls later)
-  data/seed.ts          sample applications
-  state/                useApplications store, theme, live-region announcer
-  lib/                  dates, formatting, validation, filtering, focus helpers
-  components/           UI (each with a CSS module)
-  assets/icons/         light/ and dark/ SVG sets from the Figma file
-  index.css             design tokens (light + dark) and global styles
+```bash
+cd backend && npm run build && cd ..
+terraform -chdir=terraform/aws apply
+bash scripts/deploy-frontend.sh
 ```
 
-Design source: the "Application tracker" Figma file. The accent is mint (`#84E6C3`, with `#123D31` on top of it and `#167454` for accent text on light backgrounds). Dark-mode colours for the draft row, error and hover states are not in the file and were chosen to match the palette.
+## Project structure
+
+```
+frontend/src/
+  api/          httpApi (backend), localApi (guest), mockApi, Cognito auth, guest import
+  state/        application store, theme, live-region announcer
+  components/   UI, each with a CSS module
+  lib/          dates, formatting, validation, filtering
+backend/
+  app.ts, worker.ts      local entry points
+  lambda/                Lambda handlers (api, worker)
+  src/                   Express app, routes, auth, repository, events, logger
+  test/                  API, worker and Lambda tests
+terraform/
+  modules/sendoff/       shared resources
+  aws/                   production (AWS)
+  local/                 LocalStack
+scripts/deploy-frontend.sh
+```
+
+## License
+
+All rights reserved. The code is public to read, not to reuse; see [LICENSE](LICENSE).
