@@ -87,6 +87,12 @@ resource "aws_sqs_queue" "events_dlq" {
 
 resource "aws_cognito_user_pool" "main" {
   name = "sendoff"
+
+  # With Google configured, nobody can sign up with email + password, not even through
+  # the public SignUp API. Google users are still created on their first sign-in.
+  admin_create_user_config {
+    allow_admin_create_user_only = var.google_client_id != null
+  }
 }
 
 data "aws_region" "current" {}
@@ -131,7 +137,7 @@ resource "aws_cognito_user_pool_client" "web" {
   callback_urls                        = var.callback_urls
   logout_urls                          = var.logout_urls
   # Referencing the Google provider also makes Terraform create it first.
-  supported_identity_providers = concat(["COGNITO"], aws_cognito_identity_provider.google[*].provider_name)
+  supported_identity_providers = length(aws_cognito_identity_provider.google) > 0 ? aws_cognito_identity_provider.google[*].provider_name : ["COGNITO"]
 
   token_validity_units {
     access_token  = "hours"
