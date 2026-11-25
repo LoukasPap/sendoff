@@ -15,6 +15,8 @@
     "aws-jwt-verify": "^5.2.1",
     "cors": "^2.8.6",
     "express": "^5.3.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "serverless-http": "^4.0.0",
     "ulid": "^3.0.2",
     "zod": "^4.6.7"
@@ -30,7 +32,7 @@
     "build": "npm run build:api && npm run build:worker",
     "build:api": "esbuild lambda/api.ts --bundle --platform=node --target=node22 --format=cjs --sourcemap --external:@aws-sdk/* --outfile=dist/api/index.cjs",
     "build:worker": "esbuild lambda/worker.ts --bundle --platform=node --target=node22 --format=cjs --sourcemap --external:@aws-sdk/* --outfile=dist/worker/index.cjs",
-    "test": "node --test --env-file-if-exists=.env test/",
+    "test": "node --test --import ./test-setup.ts --env-file-if-exists=.env test/",
     "worker": "node --watch --env-file-if-exists=.env worker.ts",
     "dev:aws": "node --watch --env-file=.env.aws app.ts",
     "worker:aws": "node --watch --env-file=.env.aws worker.ts"

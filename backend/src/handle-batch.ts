@@ -1,5 +1,6 @@
 import type { SQSBatchResponse, SQSEvent } from 'aws-lambda'
 import type { ActivityStore } from './activity.ts'
+import { logger } from './logger.ts'
 import { processMessage } from './process-message.ts'
 
 /**
@@ -15,10 +16,11 @@ export async function handleBatch(event: SQSEvent, store: ActivityStore): Promis
     try {
       await processMessage(record.body, store)
     } catch (err) {
-      console.error(`failed to process message ${record.messageId}`, err)
+      logger.error({ err, messageId: record.messageId }, 'failed to process message')
       batchItemFailures.push({ itemIdentifier: record.messageId })
     }
   }
 
+  logger.info({ received: event.Records.length, failed: batchItemFailures.length }, 'batch processed')
   return { batchItemFailures }
 }

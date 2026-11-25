@@ -6,6 +6,7 @@ import {
   type Message,
 } from '@aws-sdk/client-sqs'
 import { loadConfig } from './src/config.ts'
+import { logger } from './src/logger.ts'
 import { InvalidMessageError, processMessage } from './src/process-message.ts'
 import { createActivityStore } from './src/activity.ts'
 import { createDocumentClient } from './src/repository.ts'
@@ -36,7 +37,7 @@ const abort = new AbortController()
 
 function shutdown(signal: string) {
   if (shuttingDown) return
-  console.log(`${signal} received, finishing the current batch and stopping`)
+  logger.info({ signal }, 'shutdown requested, finishing the current batch')
   shuttingDown = true
   // Cuts short a receive call that is waiting on an empty queue.
   abort.abort()
@@ -47,7 +48,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'))
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function runWorker() {
-  console.log(`worker started, polling ${queueUrl}`)
+  logger.info({ queueUrl }, 'worker started')
 
   while (!shuttingDown) {
     let messages: Message[]
@@ -63,37 +64,38 @@ async function runWorker() {
       messages = result.Messages ?? []
     } catch (err) {
       if (shuttingDown) break
-      console.error('failed to receive messages', err)
+      logger.error({ err }, 'failed to receive messages')
       await sleep(5000)
       continue
     }
 
     for (const message of messages) {
       if (!message.ReceiptHandle) {
-        console.error(`message ${message.MessageId} has no receipt handle, skipping`)
+        logger.error({ messageId: message.MessageId }, 'message has no receipt handle, skipping')
         continue
       }
       try {
         await processMessage(message.Body, store)
         await deleteMessage(message.ReceiptHandle)
+        logger.info({ messageId: message.MessageId }, 'message processed')
       } catch (err) {
         if (err instanceof InvalidMessageError) {
-          console.error(`invalid message ${message.MessageId}, moving to dead letter queue`, message.Body, err)
+          logger.error({ err, messageId: message.MessageId, body: message.Body }, 'invalid message, moving to dead letter queue')
           try {
             // Send first: if this fails the message stays in the main queue.
             await sendToDeadLetterQueue(message.Body)
             await deleteMessage(message.ReceiptHandle)
           } catch (moveErr) {
-            console.error(`failed to move message ${message.MessageId}, will retry`, moveErr)
+            logger.error({ err: moveErr, messageId: message.MessageId }, 'failed to move message, will retry')
           }
         } else {
-          console.error(`failed to process message ${message.MessageId}, will retry`, err)
+          logger.error({ err, messageId: message.MessageId }, 'failed to process message, will retry')
         }
       }
     }
   }
 
-  console.log('worker stopped')
+  logger.info('worker stopped')
 }
 
 async function deleteMessage(receiptHandle: string) {

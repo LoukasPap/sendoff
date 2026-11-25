@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import type { Logger } from 'pino'
 import { HttpError } from '../errors.ts'
 import { newEvent, type EventPublisher } from '../events.ts'
 import type { ApplicationRepository } from '../repository.ts'
@@ -15,11 +16,11 @@ import {
  * the client would see an error for something that worked, and a retry would duplicate it.
  * Log and carry on. (The proper fix for losing events is an outbox / DynamoDB Streams.)
  */
-async function publishSafely(publisher: EventPublisher, event: ApplicationEvent): Promise<void> {
+async function publishSafely(publisher: EventPublisher, event: ApplicationEvent, log: Logger): Promise<void> {
   try {
     await publisher.publish(event)
-  } catch (error) {
-    console.error(`failed to publish ${event.type} (${event.eventId})`, error)
+  } catch (err) {
+    log.error({ err, eventId: event.eventId, type: event.type }, 'failed to publish event')
   }
 }
 
@@ -34,7 +35,8 @@ export function applicationsRouter(repository: ApplicationRepository, publisher:
   router.post('/', async (req, res) => {
     const data = createApplicationSchema.parse(req.body)
     const created = await repository.create(req.userId, data)
-    await publishSafely(publisher, newEvent('application.created', req.userId, created.id, data))
+    req.log.info({ applicationId: created.id }, 'application created')
+    await publishSafely(publisher, newEvent('application.created', req.userId, created.id, data), req.log)
     res.status(201).json(created)
   })
 
@@ -42,12 +44,14 @@ export function applicationsRouter(repository: ApplicationRepository, publisher:
   router.post('/import', async (req, res) => {
     const items = importApplicationsSchema.parse(req.body)
     const added = await repository.importMany(req.userId, items)
+    req.log.info({ imported: added.length, skipped: items.length - added.length }, 'applications imported')
     // Only what was added is announced. Parsing keeps just the fields of a created application.
     await Promise.all(
       added.map((app) =>
         publishSafely(
           publisher,
           newEvent('application.created', req.userId, app.id, createApplicationSchema.parse(app)),
+          req.log,
         ),
       ),
     )
@@ -61,7 +65,8 @@ export function applicationsRouter(repository: ApplicationRepository, publisher:
     const updated = await repository.update(req.userId, id, patch)
     if (!updated) throw new HttpError(404, 'Application not found.')
     const type = patch.archived === true ? 'application.archived' : 'application.updated'
-    await publishSafely(publisher, newEvent(type, req.userId, id, patch))
+    req.log.info({ applicationId: id }, type)
+    await publishSafely(publisher, newEvent(type, req.userId, id, patch), req.log)
     res.json(updated)
   })
 
@@ -69,7 +74,8 @@ export function applicationsRouter(repository: ApplicationRepository, publisher:
     const id = applicationIdSchema.parse(req.params.id)
     const removed = await repository.remove(req.userId, id)
     if (!removed) throw new HttpError(404, 'Application not found.')
-    await publishSafely(publisher, newEvent('application.deleted', req.userId, id))
+    req.log.info({ applicationId: id }, 'application deleted')
+    await publishSafely(publisher, newEvent('application.deleted', req.userId, id), req.log)
     res.status(204).end()
   })
 

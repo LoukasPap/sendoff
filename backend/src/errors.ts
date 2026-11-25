@@ -15,7 +15,7 @@ export const notFound: RequestHandler = (_req, _res, next) => {
   next(new HttpError(404, 'Not found.'))
 }
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
   if (error instanceof ZodError) {
     res.status(400).json({
       error: 'Invalid request.',
@@ -35,6 +35,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     res.status(error.status).json({ error: 'Invalid request.' })
     return
   }
-  console.error(error)
+  // The stack goes to the logs only. The client just gets a generic message.
+  req.log.error({ err: error }, 'unhandled error')
   res.status(500).json({ error: 'Something went wrong.' })
 }
