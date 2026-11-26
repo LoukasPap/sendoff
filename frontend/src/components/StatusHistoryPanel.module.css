@@ -1,0 +1,499 @@
+/* The status cell that opens the history. */
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 60px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.trigger:focus-visible {
+  outline-offset: -2px;
+}
+
+.triggerMain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.triggerDate {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.triggerChevron {
+  flex: none;
+  opacity: 0;
+  transition:
+    opacity 0.1s,
+    transform 0.15s;
+}
+
+.trigger:hover .triggerChevron,
+.trigger:focus-visible .triggerChevron,
+.triggerOpen .triggerChevron {
+  opacity: 0.7;
+}
+
+.triggerOpen .triggerChevron {
+  transform: rotate(180deg);
+}
+
+/* The accordion: spans the visible width of the table's scroller, not the 1300px table,
+   and grows from no height to its content's height. */
+.reveal {
+  position: sticky;
+  left: 0;
+  display: grid;
+  grid-template-rows: 1fr;
+  width: 100cqw;
+  animation: reveal-open 0.22s ease-out;
+}
+
+.closing {
+  animation: reveal-close 0.18s ease-in forwards;
+}
+
+.clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes reveal-open {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+@keyframes reveal-close {
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .closing {
+    animation: none;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 24px 12px;
+  border-top: 1px solid var(--history-border);
+  background: var(--history-bg);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.subline {
+  margin-top: 3px;
+  color: var(--history-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.iconButton {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+.iconButton:hover:not([aria-disabled='true']) {
+  background: var(--hover);
+}
+
+.iconButton[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.iconButton[aria-disabled='true'] img {
+  opacity: 0.3;
+}
+
+.iconButton[aria-pressed='true'] {
+  background: var(--history-add-bg);
+}
+
+/* Steps, oldest first, joined by connectors. Cards line up at the top and only a card in edit
+   mode grows, downwards. The plus buttons sit on one line through the middle of a closed
+   card (62px tall), whatever any card is doing. */
+.steps {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.segment {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 176px;
+  min-height: 62px;
+  padding: 4px 4px 8px 10px;
+  border: 1px solid var(--history-border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  height: 32px;
+}
+
+.card .iconButton {
+  width: 32px;
+  height: 32px;
+}
+
+.point {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+}
+
+.stepName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date {
+  padding-left: 15px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.muted {
+  color: var(--history-muted);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding-right: 6px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fixed,
+.dateButton {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--history-border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.fixed {
+  color: var(--history-muted);
+  cursor: default;
+}
+
+.dateButton {
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.dateButton:hover {
+  border-color: var(--primary-text);
+}
+
+.dateButton:focus-visible {
+  border-color: var(--primary-text);
+  outline: 1px solid var(--primary-text);
+  outline-offset: 0;
+}
+
+.warning {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+}
+
+.warning span {
+  font-weight: 700;
+}
+
+/* A 16px line in Figma; here it carries a small button that inserts a step, and under it the
+   days between the two steps. 15px down puts its middle level with a closed card's (31px). */
+.connector {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 32px;
+  margin-top: 15px;
+}
+
+.gap {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--history-muted);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.connector::before,
+.line {
+  content: '';
+  position: absolute;
+  inset: 15px 0;
+  background: var(--history-border);
+}
+
+.line {
+  position: static;
+  display: block;
+  flex: none;
+  width: 12px;
+  height: 2px;
+  margin-top: 30px;
+}
+
+.insert {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--history-border);
+  border-radius: 50%;
+  background: var(--history-bg);
+}
+
+/* A 32px touch target around the small circle. */
+.insert::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.insert:hover:not([aria-disabled='true']),
+.insert[aria-expanded='true'] {
+  border-color: var(--primary-text);
+  background: var(--history-add-bg);
+}
+
+.insert[aria-disabled='true'],
+.add[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--history-add-bg);
+}
+
+.add:hover:not([aria-disabled='true']),
+.add[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1px var(--primary-text);
+}
+
+.hint,
+.error {
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.hint {
+  color: var(--history-muted);
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.cancel,
+.save {
+  height: 36px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.cancel {
+  min-width: 88px;
+  border-color: transparent;
+  background: var(--history-cancel-bg);
+  font-weight: 500;
+}
+
+.cancel:hover:not([aria-disabled='true']) {
+  background: var(--history-cancel-hover);
+}
+
+.save {
+  min-width: 120px;
+}
+
+/* Phones and narrow windows: the steps stack, as in the mobile design. */
+@container (max-width: 640px) {
+  .panel {
+    padding: 12px 16px 16px;
+  }
+
+  .steps {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-x: visible;
+  }
+
+  .segment {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .card {
+    width: 100%;
+  }
+
+  .connector {
+    align-self: center;
+    width: 32px;
+    height: 28px;
+    margin-top: 0;
+  }
+
+  .connector::before {
+    inset: 0 15px;
+  }
+
+  /* Beside the plus here, since the line runs down. */
+  .gap {
+    top: 50%;
+    left: calc(100% + 2px);
+    transform: translateY(-50%);
+  }
+
+  .line {
+    align-self: center;
+    width: 2px;
+    height: 12px;
+    margin-top: 0;
+  }
+
+  .addSegment {
+    align-items: center;
+  }
+
+  .add {
+    margin-top: 0;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    width: 100%;
+  }
+
+  /* Its own line above the buttons, which share the width. */
+  .actions .hint {
+    width: 100%;
+  }
+
+  .cancel,
+  .save {
+    flex: 1;
+    min-width: 0;
+  }
+}

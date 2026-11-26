@@ -45,6 +45,35 @@
   outline: none;
 }
 
+/* Inside a status history step: plain text, as in the Figma step editor. */
+.field {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--history-border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.field .chevron {
+  opacity: 0.7;
+}
+
+.open.field,
+.field:focus-visible {
+  border-color: var(--primary-text);
+  outline: 1px solid var(--primary-text);
+  outline-offset: 0;
+}
+
+.plain {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .menu {
   position: fixed;
   z-index: 60;
@@ -82,4 +111,30 @@
 
 .check {
   flex: none;
+}
+
+.optionMain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+/* Disabled options stay in the list, with their reason, so nobody wonders where they went. */
+.disabled {
+  height: auto;
+  min-height: 36px;
+  padding-block: 6px;
+  cursor: not-allowed;
+}
+
+.disabled .optionMain > :first-child {
+  opacity: 0.5;
+}
+
+.reason {
+  max-width: 200px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 15px;
 }

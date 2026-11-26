@@ -29,3 +29,13 @@
   background: var(--rejected-bg);
   color: var(--rejected-text);
 }
+
+.Negotiation {
+  background: var(--negotiation-bg);
+  color: var(--negotiation-text);
+}
+
+.Accepted {
+  background: var(--accepted-bg);
+  color: var(--accepted-text);
+}

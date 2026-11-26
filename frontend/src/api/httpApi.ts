@@ -1,5 +1,6 @@
 // Talks to the real backend (see backend/). Selected by `VITE_API_URL` in `./index.ts`.
 
+import { dropRetired, legacyHistory, toWireHistory, withDerived } from '../lib/statusHistory'
 import type { Application } from '../types'
 import { getAccessToken } from './auth'
 import { ApiError, type Api } from './types'
@@ -35,22 +36,30 @@ async function request(method: string, path: string, body?: unknown): Promise<un
 
 /** Keeps only what the UI uses (the API also returns createdAt and updatedAt). */
 function toApplication(raw: any): Application {
-  return {
+  return withDerived({
     id: raw.id,
     role: raw.role,
     company: raw.company,
     salary: raw.salary,
-    status: raw.status,
     foundAt: raw.foundAt,
     notes: raw.notes,
-    dateApplied: raw.dateApplied,
+    statusHistory: Array.isArray(raw.statusHistory) ? dropRetired(raw.statusHistory) : legacyHistory(raw.status, raw.dateApplied),
     archived: raw.archived,
-  }
+  })
+}
+
+/** The body of a write: the history goes whole, and the derived `status` / `dateApplied` never do. */
+function toBody(app: Partial<Application>): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...app }
+  delete body.status
+  delete body.dateApplied
+  if (app.statusHistory) body.statusHistory = toWireHistory(app.statusHistory)
+  return body
 }
 
 /** Adds applications made as a guest, keeping their ids. Ids the account already has are skipped. */
 export async function importApplications(items: Application[]): Promise<{ imported: number; skipped: number }> {
-  return (await request('POST', '/applications/import', items)) as { imported: number; skipped: number }
+  return (await request('POST', '/applications/import', items.map(toBody))) as { imported: number; skipped: number }
 }
 
 export const httpApi: Api = {
@@ -60,11 +69,11 @@ export const httpApi: Api = {
   },
 
   async create(draft) {
-    return toApplication(await request('POST', '/applications', draft))
+    return toApplication(await request('POST', '/applications', toBody(draft)))
   },
 
   async update(id, patch) {
-    return toApplication(await request('PATCH', `/applications/${id}`, patch))
+    return toApplication(await request('PATCH', `/applications/${id}`, toBody(patch)))
   },
 
   async archive(id) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
   applyLegacyStatus,
+  dropRetired,
   historyFrom,
   MAX_STEPS,
   statusHistorySchema,
@@ -20,6 +21,23 @@ describe('statusHistorySchema', () => {
     assert.ok(ok([step('Applied', '2026-10-01'), step('Rejected')]))
     assert.ok(ok([step('Applied'), step('Interview'), step('Interview'), step('Offer'), step('Accepted')]))
     assert.ok(ok([step('Applied', '2026-10-05'), step('Interview', '2026-10-01')]), 'dates out of order are allowed')
+    assert.ok(
+      ok([step('Applied'), step('Offer'), step('Negotiation'), step('Offer'), step('Negotiation'), step('Accepted')]),
+      'a revised offer after a negotiation',
+    )
+  })
+
+  test('limits the steps after an Offer', () => {
+    const bad = [
+      [step('Applied'), step('Negotiation')],
+      [step('Applied'), step('Interview'), step('Negotiation'), step('Offer')],
+      [step('Applied'), step('Offer'), step('Interview')],
+      [step('Applied'), step('Offer'), step('Negotiation'), step('Interview')],
+      [step('Applied'), step('Offer'), step('Rejected')],
+      [step('Applied'), step('Offer'), step('Offer')],
+      [step('Applied'), step('Offer'), step('Negotiation'), step('Negotiation')],
+    ]
+    for (const steps of bad) assert.equal(ok(steps), false, JSON.stringify(steps))
   })
 
   test('rejects broken histories', () => {
@@ -28,13 +46,14 @@ describe('statusHistorySchema', () => {
       [step('Interview')],
       [step('Applied'), step('Applied')],
       [step('Applied'), step('Rejected'), step('Interview')],
-      [step('Applied'), step('Offer'), step('Accepted'), step('Waiting')],
+      [step('Applied'), step('Offer'), step('Accepted'), step('Negotiation')],
+      [step('Applied'), step('Waiting')],
       [step('Applied'), step('Accepted')],
       [step('Applied'), step('Interview'), step('Accepted')],
       [step('Applied'), step('Hired')],
       [step('Applied', '2026-13-01')],
       [step('Applied', null, 'x'), step('Interview', null, 'x')],
-      [step('Applied'), ...Array.from({ length: MAX_STEPS }, () => step('Waiting'))],
+      [step('Applied'), ...Array.from({ length: MAX_STEPS }, () => step('Interview'))],
     ]
     for (const steps of bad) assert.equal(ok(steps), false, JSON.stringify(steps))
   })
@@ -71,14 +90,26 @@ describe('legacy status', () => {
   })
 
   test('withStatusHistory converts old rows with fixed ids and keeps new ones', () => {
-    const old = withStatusHistory({ id: '1', status: 'Waiting', dateApplied: '2026-10-01' })
+    const old = withStatusHistory({ id: '1', status: 'Offer', dateApplied: '2026-10-01' })
     assert.deepEqual(old, {
       id: '1',
       statusHistory: [
         { id: 'legacy-applied', status: 'Applied', date: '2026-10-01' },
-        { id: 'legacy-status', status: 'Waiting', date: null },
+        { id: 'legacy-status', status: 'Offer', date: null },
       ],
     })
     assert.deepEqual(withStatusHistory({ id: '1', statusHistory: history }), { id: '1', statusHistory: history })
+  })
+
+  test('withStatusHistory leaves out retired Waiting steps', () => {
+    const old = withStatusHistory({ id: '1', status: 'Waiting', dateApplied: '2026-10-01' })
+    assert.deepEqual(old.statusHistory, [{ id: 'legacy-applied', status: 'Applied', date: '2026-10-01' }])
+    const stored = [step('Applied', null, 'a'), step('Waiting', null, 'b'), step('Interview', null, 'c')]
+    assert.deepEqual(statuses(withStatusHistory({ statusHistory: stored }).statusHistory), ['Applied', 'Interview'])
+  })
+
+  test('dropRetired keeps the later of two Offers left side by side', () => {
+    const stored = [step('Applied', null, 'a'), step('Offer', '2026-10-02', 'b'), step('Waiting', null, 'c'), step('Offer', '2026-10-09', 'd')]
+    assert.deepEqual(dropRetired(stored as StatusStep[]), [stored[0], stored[3]])
   })
 })

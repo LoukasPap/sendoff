@@ -1,4 +1,10 @@
-import type { Application } from '../types'
+import { withDerived } from '../lib/statusHistory'
+import type { Application, Status, StatusStep } from '../types'
+
+/** A history from `[status, date]` pairs, with ids made from the application's id. */
+function history(appId: string, steps: [Status, string | null][]): StatusStep[] {
+  return steps.map(([status, date], index) => ({ id: `${appId}-step-${index + 1}`, status, date }))
+}
 
 export const seedApplications: Application[] = [
   {
@@ -6,10 +12,9 @@ export const seedApplications: Application[] = [
     role: 'Product Designer',
     company: 'Notion',
     salary: 145000,
-    status: 'Applied',
     foundAt: 'Company website',
     notes: 'Portfolio and cover letter submitted.',
-    dateApplied: '2026-10-27',
+    statusHistory: history('app-1', [['Applied', '2026-10-27']]),
     archived: false,
   },
   {
@@ -17,10 +22,12 @@ export const seedApplications: Application[] = [
     role: 'Senior Product Designer',
     company: 'Figma',
     salary: 170000,
-    status: 'Interview',
     foundAt: 'Referral',
     notes: 'Portfolio review with Maya on Oct 30.',
-    dateApplied: '2026-10-24',
+    statusHistory: history('app-2', [
+      ['Applied', '2026-10-24'],
+      ['Interview', '2026-10-30'],
+    ]),
     archived: false,
   },
   {
@@ -28,10 +35,9 @@ export const seedApplications: Application[] = [
     role: 'Design Engineer',
     company: 'Vercel',
     salary: 160000,
-    status: 'Applied',
     foundAt: 'LinkedIn',
     notes: 'Emphasized React and prototyping work.',
-    dateApplied: '2026-10-23',
+    statusHistory: history('app-3', [['Applied', '2026-10-23']]),
     archived: false,
   },
   {
@@ -39,10 +45,14 @@ export const seedApplications: Application[] = [
     role: 'Product Designer',
     company: 'Ramp',
     salary: 155000,
-    status: 'Offer',
     foundAt: 'Wellfound',
     notes: 'Review offer; respond by Nov 2.',
-    dateApplied: '2026-10-20',
+    statusHistory: history('app-4', [
+      ['Applied', '2026-10-20'],
+      ['Interview', '2026-10-24'],
+      ['Interview', '2026-10-28'],
+      ['Offer', '2026-10-31'],
+    ]),
     archived: false,
   },
   {
@@ -50,10 +60,13 @@ export const seedApplications: Application[] = [
     role: 'UX Designer',
     company: 'Spotify',
     salary: 135000,
-    status: 'Rejected',
     foundAt: 'Company website',
     notes: 'Team moved ahead with another candidate.',
-    dateApplied: '2026-10-19',
+    statusHistory: history('app-5', [
+      ['Applied', '2026-10-19'],
+      ['Interview', '2026-10-22'],
+      ['Rejected', '2026-10-29'],
+    ]),
     archived: false,
   },
   {
@@ -61,10 +74,12 @@ export const seedApplications: Application[] = [
     role: 'Senior Product Designer',
     company: 'Stripe',
     salary: 175000,
-    status: 'Interview',
     foundAt: 'Referral',
     notes: 'Prepare a payments case study.',
-    dateApplied: '2026-10-16',
+    statusHistory: history('app-6', [
+      ['Applied', '2026-10-16'],
+      ['Interview', '2026-10-21'],
+    ]),
     archived: false,
   },
   {
@@ -72,10 +87,16 @@ export const seedApplications: Application[] = [
     role: 'Product Designer',
     company: 'Webflow',
     salary: 140000,
-    status: 'Applied',
     foundAt: 'LinkedIn',
     notes: 'Interested in the core editor team.',
-    dateApplied: '2026-10-14',
+    statusHistory: history('app-7', [
+      ['Applied', '2026-10-14'],
+      ['Interview', '2026-10-18'],
+      ['Offer', '2026-10-22'],
+      ['Negotiation', null],
+      ['Offer', '2026-10-25'],
+      ['Accepted', '2026-10-27'],
+    ]),
     archived: false,
   },
   {
@@ -83,10 +104,12 @@ export const seedApplications: Application[] = [
     role: 'Interaction Designer',
     company: 'Dropbox',
     salary: 150000,
-    status: 'Rejected',
     foundAt: 'Company website',
     notes: 'Keep in touch for future openings.',
-    dateApplied: '2026-10-12',
+    statusHistory: history('app-8', [
+      ['Applied', '2026-10-12'],
+      ['Rejected', '2026-10-09'],
+    ]),
     archived: false,
   },
-]
+].map((app) => withDerived(app))

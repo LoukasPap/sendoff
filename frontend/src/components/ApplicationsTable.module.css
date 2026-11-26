@@ -114,3 +114,13 @@
 .busy .actionCell {
   pointer-events: auto;
 }
+
+.statusCell {
+  height: 60px;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.historyRow > :global(td) {
+  padding: 0;
+}

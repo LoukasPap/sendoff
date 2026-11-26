@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { cellSelector, focusWhenReady } from '../lib/focus'
+import { Fragment, useCallback, useRef, useState } from 'react'
+import { cellKey, cellSelector, focusWhenReady } from '../lib/focus'
 import { describe, pluralise, sameValue } from '../lib/format'
 import { useAnnounce } from '../state/announcer'
 import { pendingKey, type ApplicationsStore } from '../state/useApplications'
@@ -20,6 +20,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { EditableCell, type CommitVia } from './EditableCell'
 import { Icon } from './Icon'
 import { RowActions, type RowMenuAction } from './RowActions'
+import { StatusHistoryPanel, StatusHistoryTrigger } from './StatusHistoryPanel'
 import { EmptyState, LoadError, LoadingRows, NoResults } from './TableStates'
 
 /** Outcome of a row-level action, shown by the page as a dismissible banner. */
@@ -46,6 +47,24 @@ interface ApplicationsTableProps {
   labelledBy: string
 }
 
+/**
+ * An opened status history; `n` counts openings so a reopened history starts fresh.
+ * `editApplied` opens it with the Applied step's date ready to change.
+ */
+interface HistoryView {
+  id: string
+  n: number
+  editApplied?: boolean
+}
+
+/** What to open after the history is closed or switched: an application's id, or nothing. */
+interface HistoryTarget {
+  next: string | null
+  editApplied?: boolean
+}
+
+const ignoreDirty = () => {}
+
 interface EditTarget {
   id: string
   field: FieldKey
@@ -71,10 +90,49 @@ export function ApplicationsTable({
   const [editing, setEditing] = useState<EditTarget | null>(null)
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Application | null>(null)
+  const [historyOpen, setHistoryOpen] = useState<HistoryView | null>(null)
+  /** The history playing its closing animation, kept on screen until it ends. */
+  const [historyClosing, setHistoryClosing] = useState<HistoryView | null>(null)
+  const historyOpens = useRef(0)
+  const historyOpenId = historyOpen?.id ?? null
+  /** Set while unsaved history changes would be lost: `next` is the row to open after. */
+  const [discarding, setDiscarding] = useState<HistoryTarget | null>(null)
+  const historyDirty = useRef(false)
+  const trackHistoryDirty = useCallback((dirty: boolean) => {
+    historyDirty.current = dirty
+  }, [])
   const { loadState, items, pending, rowBusy } = store
 
   function focusCell(id: string, field: FieldKey) {
     focusWhenReady(cellSelector(id, field))
+  }
+
+  function showHistory({ next, editApplied = false }: HistoryTarget) {
+    const previous = historyOpen
+    historyDirty.current = false
+    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setHistoryClosing(previous && animate ? previous : null)
+    if (next) {
+      historyOpens.current += 1
+      setHistoryOpen({ id: next, n: historyOpens.current, editApplied })
+      if (editApplied) focusWhenReady(`#history-${next} [data-step-date]`)
+    } else {
+      setHistoryOpen(null)
+    }
+    if (next === null && previous) focusCell(previous.id, 'status')
+  }
+
+  /** Opens, switches or closes the history, asking first when that would lose changes. */
+  function requestHistory(target: HistoryTarget) {
+    if (historyOpenId && historyDirty.current) setDiscarding(target)
+    else showHistory(target)
+  }
+
+  /** From the "Date applied" cell: the history, with the Applied step's date ready to change. */
+  function editDateApplied(app: Application) {
+    setEditing(null)
+    if (historyOpenId === app.id) focusWhenReady(`#history-${app.id} [data-step-edit]`)
+    else requestHistory({ next: app.id, editApplied: true })
   }
 
   function cancel(app: Application, field: FieldKey, restoreFocus: boolean) {
@@ -160,8 +218,23 @@ export function ApplicationsTable({
     body = <NoResults query={query} status={statusFilter} onClear={onClearFilters} />
   } else {
     body = rows.map((app) => (
-      <tr key={app.id} className={`${styles.row} ${rowBusy[app.id] ? styles.busy : ''}`} aria-busy={rowBusy[app.id] ? true : undefined}>
-        {FIELDS.map((field) => (
+      <Fragment key={app.id}>
+      <tr className={`${styles.row} ${rowBusy[app.id] ? styles.busy : ''}`} aria-busy={rowBusy[app.id] ? true : undefined}>
+        {FIELDS.map((field) =>
+          field === 'status' ? (
+            <td key={field} className={styles.statusCell}>
+              <StatusHistoryTrigger
+                app={app}
+                expanded={historyOpenId === app.id}
+                controls={`history-${app.id}`}
+                dataAttr={{ 'data-cell': cellKey(app.id, field) }}
+                onToggle={() => {
+                  setEditing(null)
+                  requestHistory({ next: historyOpenId === app.id ? null : app.id })
+                }}
+              />
+            </td>
+          ) : (
           <EditableCell
             key={field}
             app={app}
@@ -173,8 +246,10 @@ export function ApplicationsTable({
             onCancel={(restoreFocus) => cancel(app, field, restoreFocus)}
             onRetry={() => void retry(app, field)}
             onDiscard={() => discard(app, field)}
+            onOpenHistory={() => editDateApplied(app)}
           />
-        ))}
+          ),
+        )}
         <td className={styles.actionCell}>
           <RowActions
             label={describe(app)}
@@ -190,6 +265,28 @@ export function ApplicationsTable({
           />
         </td>
       </tr>
+      {[historyOpen, historyClosing].map((view) => {
+        if (view?.id !== app.id) return null
+        const closing = view !== historyOpen
+        return (
+          <tr key={view.n} className={styles.historyRow}>
+            <td colSpan={FIELDS.length + 1}>
+              <StatusHistoryPanel
+                id={closing ? `history-closing-${app.id}` : `history-${app.id}`}
+                app={app}
+                closing={closing}
+                editApplied={view.editApplied}
+                onClosed={() => setHistoryClosing((current) => (current === view ? null : current))}
+                onSave={(steps, attempt) => store.saveHistory(app.id, steps, attempt)}
+                onSaved={() => showHistory({ next: null })}
+                onRequestClose={() => requestHistory({ next: null })}
+                onDirtyChange={closing ? ignoreDirty : trackHistoryDirty}
+              />
+            </td>
+          </tr>
+        )
+      })}
+      </Fragment>
     ))
   }
 
@@ -256,6 +353,24 @@ export function ApplicationsTable({
           Click any cell to edit
         </p>
       </div>
+      {discarding && (
+        <ConfirmDialog
+          title="Discard status changes?"
+          message="The changes to this status history haven’t been saved."
+          confirmLabel="Discard"
+          cancelLabel="Keep editing"
+          destructive
+          onConfirm={() => {
+            const target = discarding
+            setDiscarding(null)
+            showHistory(target)
+          }}
+          onCancel={() => {
+            setDiscarding(null)
+            focusWhenReady(`#history-${historyOpenId} button`)
+          }}
+        />
+      )}
       {deleting && (
         <ConfirmDialog
           title="Delete this application?"

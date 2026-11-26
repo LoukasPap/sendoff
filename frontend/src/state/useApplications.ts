@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { hasTokens } from '../api/auth'
 import { discardGuestApplications, guestApplicationCount, importGuestApplications } from '../api/importGuest'
-import type { Application, ApplicationDraft, FieldKey, FieldValue } from '../types'
+import { withAppliedDate } from '../lib/statusHistory'
+import type { Application, ApplicationDraft, FieldKey, FieldValue, StatusStep } from '../types'
 
 export type LoadState = 'loading' | 'error' | 'ready'
 
@@ -40,6 +41,11 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 export function useApplications() {
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [allItems, setItems] = useState<Application[]>([])
+  // The latest records, for building a write from the current history.
+  const itemsRef = useRef(allItems)
+  useEffect(() => {
+    itemsRef.current = allItems
+  }, [allItems])
   const [rowBusy, setRowBusy] = useState<Record<string, RowAction>>({})
   const rowBusyRef = useRef(rowBusy)
   const rowAttempts = useRef<Record<string, number>>({})
@@ -145,7 +151,14 @@ export function useApplications() {
 
       updatePending((prev) => ({ ...prev, [key]: { id, field, value, phase: 'saving', attempt } }))
       try {
-        const updated = await api.update(id, { [field]: value }, attempt)
+        const current = itemsRef.current.find((app) => app.id === id)
+        if (!current) throw new Error('Unknown application')
+        // The date applied is the Applied step's date; the status is edited as a whole history.
+        const patch: Partial<ApplicationDraft> =
+          field === 'dateApplied'
+            ? { statusHistory: withAppliedDate(current.statusHistory, value as string | null) }
+            : { [field]: value }
+        const updated = await api.update(id, patch, attempt)
         setItems((prev) => prev.map((app) => (app.id === id ? updated : app)))
         updatePending((prev) => without(prev, key))
         return true
@@ -159,6 +172,16 @@ export function useApplications() {
     },
     [updatePending],
   )
+
+  /**
+   * Replaces a record's whole status history. Rejects on failure so the history panel can keep
+   * the user's changes and offer Retry; `attempt` grows with each retry.
+   */
+  const saveHistory = useCallback(async (id: string, statusHistory: StatusStep[], attempt: number): Promise<Application> => {
+    const updated = await api.update(id, { statusHistory }, attempt)
+    setItems((prev) => prev.map((app) => (app.id === id ? updated : app)))
+    return updated
+  }, [])
 
   const discardPending = useCallback(
     (id: string, field: FieldKey) => updatePending((prev) => without(prev, pendingKey(id, field))),
@@ -228,6 +251,7 @@ export function useApplications() {
     rowBusy,
     reload,
     saveField,
+    saveHistory,
     discardPending,
     createApplication,
     archiveApplication,

@@ -1,5 +1,26 @@
-export const STATUSES = ['Applied', 'Interview', 'Rejected', 'Offer'] as const
+export const STATUSES = ['Applied', 'Interview', 'Offer', 'Negotiation', 'Rejected', 'Accepted'] as const
 export type Status = (typeof STATUSES)[number]
+
+/** Statuses that end a history: no step can come after them. */
+export const FINAL_STATUSES: readonly Status[] = ['Accepted', 'Rejected']
+
+/** Once there is an Offer, the steps after it can only be these (the server's rule). */
+export const AFTER_OFFER: readonly Status[] = ['Offer', 'Negotiation', 'Accepted']
+
+/** Statuses that can't come twice in a row (the server's rule). */
+export const NO_REPEAT: readonly Status[] = ['Offer', 'Negotiation']
+
+/** The most steps one history may have (the server's limit). */
+export const MAX_STEPS = 20
+
+/** One step of an application's status history. See docs/status-history.md. */
+export interface StatusStep {
+  /** Stable. Steps added in the browser get a temporary `new-` id until saved. */
+  id: string
+  status: Status
+  /** Date only, `YYYY-MM-DD`, or null when not provided. */
+  date: string | null
+}
 
 export const FIELDS = ['role', 'company', 'salary', 'status', 'foundAt', 'notes', 'dateApplied'] as const
 export type FieldKey = (typeof FIELDS)[number]
@@ -34,16 +55,20 @@ export interface Application {
   company: string
   /** Annual EUR amount, or null when not provided. */
   salary: number | null
-  status: Status
   foundAt: string
   notes: string
-  /** Date only, `YYYY-MM-DD`, or null when not provided. */
+  /** Oldest first. The first step is Applied; there is always at least one. */
+  statusHistory: StatusStep[]
+  /** Derived from `statusHistory`: the last step's status. Never sent to the API. */
+  status: Status
+  /** Derived from `statusHistory`: the first step's date. Never sent to the API. */
   dateApplied: string | null
   /** Archived records are hidden from the table. Independent of `status`. */
   archived: boolean
 }
 
-export type ApplicationDraft = Omit<Application, 'id' | 'archived'>
+/** What the API takes to create or change an application. */
+export type ApplicationDraft = Omit<Application, 'id' | 'archived' | 'status' | 'dateApplied'>
 
 export type FieldValue = string | number | null
 

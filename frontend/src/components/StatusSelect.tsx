@@ -1,11 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import type { StatusOption } from '../lib/statusHistory'
 import { STATUSES, type Status } from '../types'
 import { Icon } from './Icon'
 import { StatusBadge } from './StatusBadge'
 import styles from './StatusSelect.module.css'
 
 export type CloseReason = 'select' | 'escape' | 'outside' | 'tab'
+
+const ALL_OPTIONS: StatusOption[] = STATUSES.map((status) => ({ status }))
 
 interface StatusSelectProps {
   value: Status
@@ -15,13 +18,27 @@ interface StatusSelectProps {
   onSelect: (status: Status) => void
   /** Accessible name of the control, e.g. "Status, Product Designer at Notion". */
   label: string
-  variant?: 'cell' | 'input'
+  /** `field` is the compact control inside a status history step. */
+  variant?: 'cell' | 'input' | 'field'
+  /** The choices, in order; a disabled one shows why. Defaults to every status. */
+  options?: StatusOption[]
   /** Hook for programmatic focus: `data-cell` in the table, `data-draft` in the draft row. */
   dataAttr?: Record<string, string>
   disabled?: boolean
 }
 
-export function StatusSelect({ value, open, onOpen, onClose, onSelect, label, variant = 'cell', dataAttr, disabled }: StatusSelectProps) {
+export function StatusSelect({
+  value,
+  open,
+  onOpen,
+  onClose,
+  onSelect,
+  label,
+  variant = 'cell',
+  options = ALL_OPTIONS,
+  dataAttr,
+  disabled,
+}: StatusSelectProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const listboxId = useId()
 
@@ -35,7 +52,7 @@ export function StatusSelect({ value, open, onOpen, onClose, onSelect, label, va
       <button
         ref={setAnchor}
         type="button"
-        className={`${styles.trigger} ${variant === 'input' ? styles.input : ''} ${open ? styles.open : ''}`}
+        className={`${styles.trigger} ${variant === 'cell' ? '' : styles[variant]} ${open ? styles.open : ''}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
@@ -48,10 +65,15 @@ export function StatusSelect({ value, open, onOpen, onClose, onSelect, label, va
         }}
         {...dataAttr}
       >
-        <StatusBadge status={value} />
+        {variant === 'field' ? <span className={styles.plain}>{value}</span> : <StatusBadge status={value} />}
         <Icon name="chevron-down" className={styles.chevron} />
       </button>
-      {open && anchor && createPortal(<StatusMenu id={listboxId} anchor={anchor} value={value} label={label} onSelect={onSelect} onClose={close} />, document.body)}
+      {open &&
+        anchor &&
+        createPortal(
+          <StatusMenu id={listboxId} anchor={anchor} value={value} options={options} label={label} onSelect={onSelect} onClose={close} />,
+          document.body,
+        )}
     </>
   )
 }
@@ -71,15 +93,24 @@ function place(anchor: HTMLElement, height: number) {
 interface StatusMenuProps {
   id: string
   anchor: HTMLElement
-  value: Status
+  /** The current status, checked in the list; null when picking a status for a new step. */
+  value: Status | null
+  options: StatusOption[]
   label: string
   onSelect: (status: Status) => void
   onClose: (reason: CloseReason) => void
 }
 
-function StatusMenu({ id, anchor, value, label, onSelect, onClose }: StatusMenuProps) {
+/**
+ * The status listbox, placed by `anchor`. Disabled options stay reachable so their reason
+ * can be read, but can't be chosen. Render it in a portal.
+ */
+export function StatusMenu({ id, anchor, value, options, label, onSelect, onClose }: StatusMenuProps) {
   const listRef = useRef<HTMLUListElement>(null)
-  const [active, setActive] = useState(Math.max(0, STATUSES.indexOf(value)))
+  const [active, setActive] = useState(() => {
+    const current = options.findIndex((option) => option.status === value)
+    return current >= 0 ? current : Math.max(0, options.findIndex((option) => !option.disabledReason))
+  })
   const [position, setPosition] = useState(() => place(anchor, 176))
 
   useLayoutEffect(() => {
@@ -109,15 +140,21 @@ function StatusMenu({ id, anchor, value, label, onSelect, onClose }: StatusMenuP
     return () => document.removeEventListener('mousedown', handlePointerDown)
   }, [anchor, onClose])
 
+  function choose(option: StatusOption) {
+    if (option.disabledReason) return
+    onSelect(option.status)
+    onClose('select')
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLUListElement>) {
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault()
-        setActive((index) => (index + 1) % STATUSES.length)
+        setActive((index) => (index + 1) % options.length)
         break
       case 'ArrowUp':
         event.preventDefault()
-        setActive((index) => (index - 1 + STATUSES.length) % STATUSES.length)
+        setActive((index) => (index - 1 + options.length) % options.length)
         break
       case 'Home':
         event.preventDefault()
@@ -125,13 +162,12 @@ function StatusMenu({ id, anchor, value, label, onSelect, onClose }: StatusMenuP
         break
       case 'End':
         event.preventDefault()
-        setActive(STATUSES.length - 1)
+        setActive(options.length - 1)
         break
       case 'Enter':
       case ' ':
         event.preventDefault()
-        onSelect(STATUSES[active])
-        onClose('select')
+        choose(options[active])
         break
       case 'Escape':
         event.preventDefault()
@@ -144,7 +180,7 @@ function StatusMenu({ id, anchor, value, label, onSelect, onClose }: StatusMenuP
         break
       default: {
         if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return
-        const match = STATUSES.findIndex((status) => status.toLowerCase().startsWith(event.key.toLowerCase()))
+        const match = options.findIndex((option) => option.status.toLowerCase().startsWith(event.key.toLowerCase()))
         if (match >= 0) setActive(match)
       }
     }
@@ -162,21 +198,23 @@ function StatusMenu({ id, anchor, value, label, onSelect, onClose }: StatusMenuP
       aria-activedescendant={`${id}-${active}`}
       onKeyDown={handleKeyDown}
     >
-      {STATUSES.map((status, index) => (
+      {options.map((option, index) => (
         <li
-          key={status}
+          key={option.status}
           id={`${id}-${index}`}
           role="option"
-          aria-selected={status === value}
-          className={`${styles.option} ${index === active ? styles.active : ''}`}
+          aria-selected={option.status === value}
+          aria-disabled={option.disabledReason ? true : undefined}
+          title={option.disabledReason}
+          className={`${styles.option} ${index === active ? styles.active : ''} ${option.disabledReason ? styles.disabled : ''}`}
           onMouseEnter={() => setActive(index)}
-          onClick={() => {
-            onSelect(status)
-            onClose('select')
-          }}
+          onClick={() => choose(option)}
         >
-          <StatusBadge status={status} />
-          {status === value && <Icon name="option-check" className={styles.check} />}
+          <span className={styles.optionMain}>
+            <StatusBadge status={option.status} />
+            {option.disabledReason && <span className={styles.reason}>{option.disabledReason}</span>}
+          </span>
+          {option.status === value && <Icon name="option-check" className={styles.check} />}
         </li>
       ))}
     </ul>
