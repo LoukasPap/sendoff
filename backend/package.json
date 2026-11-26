@@ -12,9 +12,11 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1162.0",
-    "@aws-sdk/client-sns": "^3.1169.0",
+    "@aws-sdk/client-dynamodb-streams": "^3.1178.0",
+    "@aws-sdk/client-eventbridge": "^3.1178.0",
     "@aws-sdk/client-sqs": "^3.1173.0",
     "@aws-sdk/lib-dynamodb": "^3.1162.0",
+    "@aws-sdk/util-dynamodb": "^3.996.9",
     "aws-jwt-verify": "^5.2.1",
     "cors": "^2.8.6",
     "express": "^5.3.0",
@@ -32,11 +34,13 @@
     "dev": "node --watch --env-file-if-exists=.env app.ts",
     "start": "node app.ts",
     "typecheck": "tsc --noEmit",
-    "build": "npm run build:api && npm run build:worker",
+    "build": "npm run build:api && npm run build:worker && npm run build:publisher",
     "build:api": "esbuild lambda/api.ts --bundle --platform=node --target=node22 --format=cjs --sourcemap --external:@aws-sdk/* --outfile=dist/api/index.cjs",
     "build:worker": "esbuild lambda/worker.ts --bundle --platform=node --target=node22 --format=cjs --sourcemap --external:@aws-sdk/* --outfile=dist/worker/index.cjs",
+    "build:publisher": "esbuild lambda/publisher.ts --bundle --platform=node --target=node22 --format=cjs --sourcemap --external:@aws-sdk/* --outfile=dist/publisher/index.cjs",
     "test": "node --test --import ./test-setup.ts --env-file-if-exists=.env test/",
     "worker": "node --watch --env-file-if-exists=.env worker.ts",
+    "publisher": "node --watch --env-file-if-exists=.env publisher.ts",
     "dev:aws": "node --watch --env-file=.env.aws app.ts",
     "worker:aws": "node --watch --env-file=.env.aws worker.ts"
   }

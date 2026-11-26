@@ -13,6 +13,10 @@ resource "aws_dynamodb_table" "applications" {
     name = "id"
     type = "S"
   }
+
+  # Every write lands in this stream; the publisher Lambda turns it into an event.
+  stream_enabled   = true
+  stream_view_type = "NEW_AND_OLD_IMAGES"
 }
 
 resource "aws_dynamodb_table" "application_activity" {
@@ -33,17 +37,26 @@ resource "aws_dynamodb_table" "application_activity" {
 
 }
 
-# API publishes to this topic
-resource "aws_sns_topic" "events" {
-  name = "application-events"
+# Business events. The publisher puts them here; rules decide who gets them.
+resource "aws_cloudwatch_event_bus" "main" {
+  name = "sendoff"
 }
 
-# Delivers message from events topic to the events queue
-resource "aws_sns_topic_subscription" "events_to_queue" {
-  topic_arn            = aws_sns_topic.events.arn
-  protocol             = "sqs"
-  endpoint             = aws_sqs_queue.events.arn
-  raw_message_delivery = true
+# Every application event goes to the activity worker's queue.
+resource "aws_cloudwatch_event_rule" "activity" {
+  name           = "activity"
+  event_bus_name = aws_cloudwatch_event_bus.main.name
+  event_pattern = jsonencode({
+    source = ["sendoff.applications"]
+  })
+}
+
+resource "aws_cloudwatch_event_target" "activity_queue" {
+  rule           = aws_cloudwatch_event_rule.activity.name
+  event_bus_name = aws_cloudwatch_event_bus.main.name
+  arn            = aws_sqs_queue.events.arn
+  # Only the event itself, without EventBridge's envelope, so the worker reads it unchanged.
+  input_path = "$.detail"
 }
 
 # The events queue is subscribed to the events topic and consumes messages from it
@@ -66,13 +79,13 @@ resource "aws_sqs_queue_policy" "events" {
     Statement = [{
       Effect = "Allow"
       Principal = {
-        Service = "sns.amazonaws.com"
+        Service = "events.amazonaws.com"
       }
       Action   = "sqs:SendMessage"
       Resource = aws_sqs_queue.events.arn
       Condition = {
         ArnEquals = {
-          "aws:SourceArn" = aws_sns_topic.events.arn
+          "aws:SourceArn" = aws_cloudwatch_event_rule.activity.arn
         }
       }
     }]

@@ -4,7 +4,6 @@ import type { APIGatewayProxyEventV2, Context } from 'aws-lambda'
 import serverless from 'serverless-http'
 import { buildApp } from '../src/build-app.ts'
 import { loadConfig } from '../src/config.ts'
-import { noopPublisher } from '../src/events.ts'
 import type { ApplicationRepository } from '../src/repository.ts'
 
 // Checks the Lambda adapter around Express with the event API Gateway (HTTP API) sends.
@@ -42,7 +41,7 @@ const repository: ApplicationRepository = {
 }
 
 const config = loadConfig({ AUTH_MODE: 'dev', NODE_ENV: 'test' })
-const handler = serverless(buildApp(config, repository, noopPublisher))
+const handler = serverless(buildApp(config, repository))
 
 function httpApiEvent(method: string, path: string, headers: Record<string, string> = {}): APIGatewayProxyEventV2 {
   return {

@@ -8,9 +8,8 @@ import { errorHandler, notFound } from './errors.ts'
 import { logger } from './logger.ts'
 import type { ApplicationRepository } from './repository.ts'
 import { applicationsRouter } from './routes/applications.ts'
-import type { EventPublisher } from './events.ts'
 
-export function buildApp(config: Config, repository: ApplicationRepository, publisher: EventPublisher): Express {
+export function buildApp(config: Config, repository: ApplicationRepository): Express {
   const app = express()
   app.disable('x-powered-by')
   // One log line per request, written when the response finishes. It sits first so it also
@@ -52,7 +51,7 @@ export function buildApp(config: Config, repository: ApplicationRepository, publ
     res.json({ status: 'ok' })
   })
 
-  app.use('/applications', createAuthMiddleware(config), applicationsRouter(repository, publisher))
+  app.use('/applications', createAuthMiddleware(config), applicationsRouter(repository))
 
   app.use(notFound)
   app.use(errorHandler)

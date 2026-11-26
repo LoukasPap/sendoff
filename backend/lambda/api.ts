@@ -5,12 +5,10 @@
 import serverless from 'serverless-http'
 import { buildApp } from '../src/build-app.ts'
 import { loadConfig } from '../src/config.ts'
-import { createPublisher } from '../src/events.ts'
 import { createApplicationRepository, createDocumentClient } from '../src/repository.ts'
 
 // Created once per instance and reused for every request that instance handles.
 const config = loadConfig()
 const repository = createApplicationRepository(createDocumentClient(config), config.TABLE_NAME)
-const publisher = createPublisher(config)
 
-export const handler = serverless(buildApp(config, repository, publisher))
+export const handler = serverless(buildApp(config, repository))

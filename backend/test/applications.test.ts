@@ -6,8 +6,6 @@ import { buildApp } from '../src/build-app.ts'
 import { loadConfig } from '../src/config.ts'
 import { decodeTime, monotonicFactory } from 'ulid'
 import { createApplicationRepository, createDocumentClient } from '../src/repository.ts'
-import type { EventPublisher } from '../src/events.ts'
-import type { ApplicationEvent } from '../src/schemas.ts'
 
 // Needs a DynamoDB endpoint, e.g. DYNAMODB_ENDPOINT=http://localhost:8765 npm test
 const endpoint = process.env.DYNAMODB_ENDPOINT
@@ -21,14 +19,6 @@ const valid = {
   foundAt: 'LinkedIn',
   notes: 'Phone screen on Friday',
   dateApplied: '2026-10-28',
-}
-
-// Remembers what the API announces, so the tests can check it.
-const published: ApplicationEvent[] = []
-const recordingPublisher: EventPublisher = {
-  async publish(event) {
-    published.push(event)
-  },
 }
 
 const newId = monotonicFactory()
@@ -59,7 +49,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
         ],
       }),
     )
-    server = buildApp(config, createApplicationRepository(client, tableName), recordingPublisher).listen(0)
+    server = buildApp(config, createApplicationRepository(client, tableName)).listen(0)
     base = `http://localhost:${(server.address() as AddressInfo).port}`
   })
 
@@ -201,21 +191,6 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
         imported: 1,
         skipped: 0,
       })
-    })
-
-    test('announces only what was added', async () => {
-      const item = made()
-      await call('gina', 'POST', '/applications/import', [item])
-      const fresh = made()
-      published.length = 0
-      await call('gina', 'POST', '/applications/import', [item, fresh])
-
-      assert.equal(published.length, 1)
-      assert.equal(published[0].type, 'application.created')
-      assert.equal(published[0].applicationId, fresh.id)
-      assert.equal(published[0].userId, 'gina')
-      assert.equal(published[0].data?.company, 'Acme')
-      assert.equal(published[0].data && 'id' in published[0].data, false)
     })
 
     test('an empty list is fine', async () => {
