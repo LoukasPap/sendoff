@@ -1,12 +1,9 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { AttributeValue } from '@aws-sdk/client-dynamodb'
 import { unmarshall } from '@aws-sdk/util-dynamodb'
 import { monotonicFactory } from 'ulid'
-import {
-  applicationEventSchema,
-  createApplicationSchema,
-  type ApplicationEvent,
-  type ApplicationEventType,
-} from './schemas.ts'
+import { applicationEventSchema, FIELD_NAMES, type ApplicationEvent, type ApplicationEventType } from './schemas.ts'
+import { summarize, withStatusHistory } from './status-history.ts'
 
 /** The EventBridge `source` of every application event. Rules match on it. */
 export const EVENT_SOURCE = 'sendoff.applications'
@@ -49,20 +46,35 @@ export interface StreamRecord {
 
 type Item = Record<string, unknown>
 
-/** What the user typed: the fields of a new application. */
-const CREATED_FIELDS = Object.keys(createApplicationSchema.shape)
+/**
+ * What the user typed: the fields of a new application, its status history, and the
+ * current status and date applied read from that history.
+ */
+const CREATED_FIELDS: string[] = [...FIELD_NAMES, 'statusHistory', 'status', 'dateApplied']
 /** What an update can change. Keys and timestamps are left out. */
 const UPDATABLE_FIELDS = [...CREATED_FIELDS, 'archived']
 
-const toItem = (image: Record<string, unknown> | undefined): Item | undefined =>
-  image && unmarshall(image as Record<string, AttributeValue>)
+/**
+ * A stream image in today's shape, with the derived status and date applied. Rows saved
+ * before histories are converted the way the API reads them, so old and new images compare.
+ */
+const toItem = (image: Record<string, unknown> | undefined): Item | undefined => {
+  if (!image) return undefined
+  const item = withStatusHistory(unmarshall(image as Record<string, AttributeValue>))
+  return { ...item, ...summarize(item.statusHistory) }
+}
 
 const pick = (item: Item, keys: string[]): Item =>
   Object.fromEntries(keys.filter((key) => key in item).map((key) => [key, item[key]]))
 
-/** The fields whose value differs, with their new value. Every field is a string, number, boolean or null. */
+/** The fields whose value differs, with their new value. Deep compare: the history is a list of maps. */
 const changes = (before: Item, after: Item): Item =>
-  Object.fromEntries(UPDATABLE_FIELDS.filter((key) => before[key] !== after[key]).map((key) => [key, after[key] ?? null]))
+  Object.fromEntries(
+    UPDATABLE_FIELDS.filter((key) => !isDeepStrictEqual(before[key], after[key])).map((key) => [
+      key,
+      after[key] ?? null,
+    ]),
+  )
 
 function approximateTime(value: number | Date | undefined): string {
   if (value === undefined) throw new Error('stream record has no ApproximateCreationDateTime')

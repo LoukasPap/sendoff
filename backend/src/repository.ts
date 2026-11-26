@@ -1,23 +1,40 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb'
-import { DeleteCommand, DynamoDBDocumentClient, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import {
+  DeleteCommand,
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb'
 import { decodeTime, ulid } from 'ulid'
 import type { Config } from './config.ts'
 import type { CreateApplication, ImportApplication, UpdateApplication } from './schemas.ts'
+import { applyLegacyStatus, statusHistorySchema, summarize, withStatusHistory, type Status } from './status-history.ts'
 
 /** How many conditional writes an import runs at once. */
 const IMPORT_CONCURRENCY = 25
 
-/** What the API returns. Matches the frontend's `Application`, plus timestamps. */
-export interface Application extends CreateApplication {
+/**
+ * What is stored: the owner is part of the key, so every operation is scoped to one user.
+ * Rows saved before status histories have `status` and `dateApplied` instead of
+ * `statusHistory`; `toApplication` converts them, and the next history write replaces them.
+ */
+interface ApplicationItem extends CreateApplication {
+  userId: string
   id: string
   archived: boolean
   createdAt: string
   updatedAt: string
 }
 
-/** What is stored: the owner is part of the key, so every operation is scoped to one user. */
-interface ApplicationItem extends Application {
-  userId: string
+/**
+ * What the API returns: the stored fields plus the current `status` and `dateApplied`,
+ * read from the history so they can never disagree with it.
+ */
+export interface Application extends Omit<ApplicationItem, 'userId'> {
+  status: Status
+  dateApplied: string | null
 }
 
 export interface ApplicationRepository {
@@ -47,8 +64,11 @@ export function createDocumentClient(config: Pick<Config, 'AWS_REGION' | 'DYNAMO
   return DynamoDBDocumentClient.from(client)
 }
 
-function toApplication({ userId: _owner, ...application }: ApplicationItem): Application {
-  return application
+export function toApplication(row: object): Application {
+  const { userId: _owner, ...application } = withStatusHistory(
+    row as Record<string, unknown>,
+  ) as unknown as ApplicationItem
+  return { ...application, ...summarize(application.statusHistory) }
 }
 
 export function createApplicationRepository(client: DynamoDBDocumentClient, tableName: string): ApplicationRepository {
@@ -121,7 +141,14 @@ export function createApplicationRepository(client: DynamoDBDocumentClient, tabl
       return added
     },
 
-    async update(userId, id, patch) {
+    async update(userId, id, { status, dateApplied, ...patch }) {
+      // An older client sent a single status or date applied: merge it into the stored history.
+      if ((status !== undefined || dateApplied !== undefined) && !patch.statusHistory) {
+        const { Item } = await client.send(new GetCommand({ TableName: tableName, Key: { userId, id } }))
+        if (!Item) return null
+        const current = withStatusHistory(Item).statusHistory
+        patch.statusHistory = statusHistorySchema.parse(applyLegacyStatus(current, { status, dateApplied }))
+      }
       const changes = { ...patch, updatedAt: new Date().toISOString() }
       const entries = Object.entries(changes).filter(([, value]) => value !== undefined)
       // Placeholders for every name: `status` and `role` are DynamoDB reserved words.
@@ -133,9 +160,14 @@ export function createApplicationRepository(client: DynamoDBDocumentClient, tabl
           new UpdateCommand({
             TableName: tableName,
             Key: { userId, id },
-            UpdateExpression: `SET ${assignments.join(', ')}`,
+            // A history replaces the single status and date applied of a row saved before histories.
+            UpdateExpression:
+              `SET ${assignments.join(', ')}` + (patch.statusHistory ? ' REMOVE #legacyStatus, #legacyDate' : ''),
             ConditionExpression: 'attribute_exists(id)',
-            ExpressionAttributeNames: names,
+            ExpressionAttributeNames: {
+              ...names,
+              ...(patch.statusHistory && { '#legacyStatus': 'status', '#legacyDate': 'dateApplied' }),
+            },
             ExpressionAttributeValues: values,
             ReturnValues: 'ALL_NEW',
           }),

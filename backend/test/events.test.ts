@@ -3,19 +3,28 @@ import { describe, test } from 'node:test'
 import { marshall } from '@aws-sdk/util-dynamodb'
 import { toApplicationEvent, type StreamRecord } from '../src/events.ts'
 
+const applied = { id: 'step-1', status: 'Applied', date: '2026-10-28' }
+
 const stored = {
   userId: 'alice',
   id: '01JD0000000000000000000000',
   role: 'Engineer',
   company: 'Acme',
   salary: 62000,
-  status: 'Applied',
   foundAt: 'LinkedIn',
   notes: '',
-  dateApplied: '2026-10-28',
+  statusHistory: [applied],
   archived: false,
   createdAt: '2026-11-01T10:00:00.000Z',
   updatedAt: '2026-11-01T10:00:00.000Z',
+}
+
+/** A row saved before status histories. */
+const legacy = {
+  ...stored,
+  statusHistory: undefined,
+  status: 'Interview',
+  dateApplied: '2026-10-28',
 }
 
 /** A stream record the way Lambda delivers it, with both images. */
@@ -26,8 +35,8 @@ function record(eventName: string, oldItem?: object, newItem?: object): StreamRe
     dynamodb: {
       ApproximateCreationDateTime: 1_764_000_000,
       SequenceNumber: '100',
-      ...(oldItem && { OldImage: marshall(oldItem) }),
-      ...(newItem && { NewImage: marshall(newItem) }),
+      ...(oldItem && { OldImage: marshall(oldItem, { removeUndefinedValues: true }) }),
+      ...(newItem && { NewImage: marshall(newItem, { removeUndefinedValues: true }) }),
     },
   }
 }
@@ -45,20 +54,48 @@ describe('toApplicationEvent', () => {
         role: 'Engineer',
         company: 'Acme',
         salary: 62000,
-        status: 'Applied',
         foundAt: 'LinkedIn',
         notes: '',
+        statusHistory: [applied],
+        status: 'Applied',
         dateApplied: '2026-10-28',
       },
     })
   })
 
   test('MODIFY is application.updated with only what changed', () => {
-    const after = { ...stored, status: 'Interview', salary: null, updatedAt: '2026-11-02T09:00:00.000Z' }
+    const after = { ...stored, salary: null, updatedAt: '2026-11-02T09:00:00.000Z' }
     const event = toApplicationEvent(record('MODIFY', stored, after))
     assert.equal(event?.type, 'application.updated')
     assert.equal(event?.occurredAt, '2026-11-02T09:00:00.000Z')
-    assert.deepEqual(event?.data, { status: 'Interview', salary: null })
+    assert.deepEqual(event?.data, { salary: null })
+  })
+
+  test('a new step sends the history and the new status', () => {
+    const interview = { id: 'step-2', status: 'Interview', date: '2026-11-05' }
+    const after = { ...stored, statusHistory: [applied, interview], updatedAt: '2026-11-02T09:00:00.000Z' }
+    const event = toApplicationEvent(record('MODIFY', stored, after))
+    assert.deepEqual(event?.data, { statusHistory: [applied, interview], status: 'Interview' })
+  })
+
+  test('changing the Applied date sends the history and the date applied', () => {
+    const after = { ...stored, statusHistory: [{ ...applied, date: '2026-10-29' }] }
+    assert.deepEqual(toApplicationEvent(record('MODIFY', stored, after))?.data, {
+      statusHistory: [{ ...applied, date: '2026-10-29' }],
+      dateApplied: '2026-10-29',
+    })
+  })
+
+  test('a row saved before histories reads as one', () => {
+    const created = toApplicationEvent(record('INSERT', undefined, legacy))
+    assert.equal(created?.data?.status, 'Interview')
+    assert.deepEqual(created?.data?.statusHistory, [
+      { id: 'legacy-applied', status: 'Applied', date: '2026-10-28' },
+      { id: 'legacy-status', status: 'Interview', date: null },
+    ])
+    // Editing another field of that row leaves its history alone.
+    const edited = { ...legacy, notes: 'Called back', updatedAt: '2026-11-02T09:00:00.000Z' }
+    assert.deepEqual(toApplicationEvent(record('MODIFY', legacy, edited))?.data, { notes: 'Called back' })
   })
 
   test('archiving is application.archived; unarchiving is an update', () => {

@@ -20,6 +20,7 @@ const repository: ApplicationRepository = {
         foundAt: 'LinkedIn',
         notes: '',
         dateApplied: '2026-10-28',
+        statusHistory: [{ id: 'step-1', status: 'Applied', date: '2026-10-28' }],
         archived: false,
         createdAt: '2026-10-28T00:00:00.000Z',
         updatedAt: '2026-10-28T00:00:00.000Z',
