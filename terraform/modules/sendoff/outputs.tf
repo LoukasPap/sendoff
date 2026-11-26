@@ -41,3 +41,7 @@ output "activity_table_arn" {
 output "queue_arn" {
   value = aws_sqs_queue.events.arn
 }
+
+output "dlq_name" {
+  value = aws_sqs_queue.events_dlq.name
+}
