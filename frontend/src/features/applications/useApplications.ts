@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api'
-import { hasTokens } from '../api/auth'
-import { discardGuestApplications, guestApplicationCount, importGuestApplications } from '../api/importGuest'
-import { withAppliedDate } from '../lib/statusHistory'
-import type { Application, ApplicationDraft, FieldKey, FieldValue, StatusStep } from '../types'
+import { api } from '../../api'
+import { hasTokens } from '../../api/auth'
+import { discardGuestApplications, guestApplicationCount, importGuestApplications } from '../../api/importGuest'
+import { withAppliedDate } from '../../domain/statusHistory'
+import type { Application, ApplicationDraft, FieldKey, FieldValue, StatusStep } from '../../domain/types'
 
 export type LoadState = 'loading' | 'error' | 'ready'
 

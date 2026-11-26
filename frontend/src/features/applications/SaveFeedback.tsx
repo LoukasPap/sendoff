@@ -1,4 +1,4 @@
-import type { PendingEdit } from '../state/useApplications'
+import type { PendingEdit } from './useApplications'
 import styles from './SaveFeedback.module.css'
 
 interface SaveFeedbackProps {

@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react'
-import { tabId } from '../lib/ids'
-import { STATUS_FILTERS, type StatusFilter } from '../types'
-import { Icon } from './Icon'
+import { tabId } from '../../lib/ids'
+import { STATUS_FILTERS, type StatusFilter } from '../../domain/types'
+import { Icon } from '../../ui/Icon'
 import styles from './Toolbar.module.css'
 
 interface ToolbarProps {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { authConfigured, currentUser, signIn, signOut } from '../api/auth'
 import { useTheme } from '../state/theme'
-import { Icon } from './Icon'
+import { Icon } from '../ui/Icon'
 import styles from './Header.module.css'
 
 /** "Ada Lovelace" -> "AL"; with no name, the first two letters of the email. */

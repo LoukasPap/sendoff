@@ -1,5 +1,5 @@
 import { pluralise } from '../lib/format'
-import { Modal } from './Modal'
+import { Modal } from '../ui/Modal'
 
 interface GuestImportDialogProps {
   count: number

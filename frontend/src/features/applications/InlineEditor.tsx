@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { validateField } from '../lib/validation'
-import type { FieldKey, FieldValue } from '../types'
+import { validateField } from '../../domain/validation'
+import type { FieldKey, FieldValue } from '../../domain/types'
 import styles from './InlineEditor.module.css'
 
 export type EditorExit = 'enter' | 'tab' | 'shift-tab' | 'blur'

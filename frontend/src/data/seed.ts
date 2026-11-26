@@ -1,5 +1,5 @@
-import { withDerived } from '../lib/statusHistory'
-import type { Application, Status, StatusStep } from '../types'
+import { withDerived } from '../domain/statusHistory'
+import type { Application, Status, StatusStep } from '../domain/types'
 
 /** A history from `[status, date]` pairs, with ids made from the application's id. */
 function history(appId: string, steps: [Status, string | null][]): StatusStep[] {

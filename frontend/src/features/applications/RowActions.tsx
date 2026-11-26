@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon } from './Icon'
+import { Icon } from '../../ui/Icon'
 import styles from './RowActions.module.css'
 
 export type RowMenuAction = 'archive' | 'delete'

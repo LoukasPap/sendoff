@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { validateField } from '../lib/validation'
-import type { FieldValue } from '../types'
+import { validateField } from '../../domain/validation'
+import type { FieldValue } from '../../domain/types'
 import type { EditorExit } from './InlineEditor'
 import styles from './NotesEditor.module.css'
 

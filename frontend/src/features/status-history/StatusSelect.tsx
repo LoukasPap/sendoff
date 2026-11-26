@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import type { StatusOption } from '../lib/statusHistory'
-import { STATUSES, type Status } from '../types'
-import { Icon } from './Icon'
+import type { StatusOption } from '../../domain/statusHistory'
+import { STATUSES, type Status } from '../../domain/types'
+import { Icon } from '../../ui/Icon'
 import { StatusBadge } from './StatusBadge'
 import styles from './StatusSelect.module.css'
 

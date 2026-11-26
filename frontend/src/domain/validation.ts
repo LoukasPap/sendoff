@@ -1,5 +1,5 @@
-import { FIELDS, STATUSES, type ApplicationDraft, type FieldKey, type FieldValue, type Status } from '../types'
-import { isValidISODate } from './dates'
+import { FIELDS, STATUSES, type ApplicationDraft, type FieldKey, type FieldValue, type Status } from './types'
+import { isValidISODate } from '../lib/dates'
 import { historyProblem, newStep } from './statusHistory'
 
 export type ValidationResult = { ok: true; value: FieldValue } | { ok: false; message: string }

@@ -1,7 +1,7 @@
 // Talks to the real backend (see backend/). Selected by `VITE_API_URL` in `./index.ts`.
 
-import { dropRetired, legacyHistory, toWireHistory, withDerived } from '../lib/statusHistory'
-import type { Application } from '../types'
+import { dropRetired, legacyHistory, toWireHistory, withDerived } from '../domain/statusHistory'
+import type { Application } from '../domain/types'
 import { getAccessToken } from './auth'
 import { ApiError, type Api } from './types'
 

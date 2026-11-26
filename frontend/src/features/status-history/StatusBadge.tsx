@@ -1,5 +1,5 @@
-import type { Status } from '../types'
-import { Icon, type IconName } from './Icon'
+import type { Status } from '../../domain/types'
+import { Icon, type IconName } from '../../ui/Icon'
 import styles from './StatusBadge.module.css'
 
 const dots: Record<Status, IconName> = {

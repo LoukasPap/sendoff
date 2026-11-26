@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import type { StatusFilter } from '../types'
-import { Icon } from './Icon'
+import type { StatusFilter } from '../../domain/types'
+import { Icon } from '../../ui/Icon'
 import styles from './TableStates.module.css'
 
 const COLUMN_COUNT = 8
