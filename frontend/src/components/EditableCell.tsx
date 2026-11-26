@@ -2,19 +2,19 @@ import { useState } from 'react'
 import { cellKey } from '../lib/focus'
 import { describe, displayValue, toInputValue } from '../lib/format'
 import type { PendingEdit } from '../state/useApplications'
-import { FIELD_LABELS, type Application, type FieldKey, type FieldValue, type Status } from '../types'
-import { DatePickerModal } from './DatePickerModal'
+import { FIELD_LABELS, type Application, type FieldKey, type FieldValue } from '../types'
+import { DateAppliedNote } from './DateAppliedNote'
 import styles from './EditableCell.module.css'
 import { InlineEditor, type EditorExit } from './InlineEditor'
 import { NotesEditor } from './NotesEditor'
 import { SaveFeedback } from './SaveFeedback'
-import { StatusSelect } from './StatusSelect'
 
 export type CommitVia = EditorExit | 'select' | 'save'
 
 interface EditableCellProps {
   app: Application
-  field: FieldKey
+  /** Every field but status, which the table shows as StatusHistoryTrigger. */
+  field: Exclude<FieldKey, 'status'>
   editing: boolean
   pending?: PendingEdit
   onStartEdit: () => void
@@ -23,9 +23,22 @@ interface EditableCellProps {
   onCancel: (restoreFocus: boolean) => void
   onRetry: () => void
   onDiscard: () => void
+  /** For "Date applied", which isn't edited here: opens the status history instead. */
+  onOpenHistory: () => void
 }
 
-export function EditableCell({ app, field, editing, pending, onStartEdit, onCommit, onCancel, onRetry, onDiscard }: EditableCellProps) {
+export function EditableCell({
+  app,
+  field,
+  editing,
+  pending,
+  onStartEdit,
+  onCommit,
+  onCancel,
+  onRetry,
+  onDiscard,
+  onOpenHistory,
+}: EditableCellProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const label = FIELD_LABELS[field]
   const saving = pending?.phase === 'saving'
@@ -37,22 +50,7 @@ export function EditableCell({ app, field, editing, pending, onStartEdit, onComm
   const cellAttr = { 'data-cell': cellKey(app.id, field) }
 
   let body
-  if (field === 'status') {
-    body = (
-      <StatusSelect
-        value={current as Status}
-        open={editing}
-        onOpen={onStartEdit}
-        onClose={(reason) => {
-          if (reason !== 'select') onCancel(reason !== 'outside')
-        }}
-        onSelect={(status) => onCommit(status, 'select')}
-        label={`${label}, ${target}`}
-        dataAttr={cellAttr}
-        disabled={saving}
-      />
-    )
-  } else if (editing && field !== 'dateApplied' && field !== 'notes') {
+  if (editing && field !== 'dateApplied' && field !== 'notes') {
     body = (
       <InlineEditor
         field={field}
@@ -69,11 +67,14 @@ export function EditableCell({ app, field, editing, pending, onStartEdit, onComm
           ref={setAnchor}
           type="button"
           className={styles.cell}
-          aria-label={`${label}: ${text}. ${target}. Edit`}
+          aria-label={`${label}: ${text}. ${target}. ${field === 'dateApplied' ? 'Changed in the status history' : 'Edit'}`}
           aria-haspopup={field === 'dateApplied' ? 'dialog' : undefined}
+          aria-expanded={field === 'dateApplied' ? editing : undefined}
           aria-disabled={saving || undefined}
           onClick={() => {
-            if (!saving) onStartEdit()
+            if (saving) return
+            if (editing && field === 'dateApplied') onCancel(true)
+            else onStartEdit()
           }}
           onDoubleClick={() => {
             if (!saving && !editing) onStartEdit()
@@ -91,14 +92,8 @@ export function EditableCell({ app, field, editing, pending, onStartEdit, onComm
             onCancel={() => onCancel(true)}
           />
         )}
-        {editing && field === 'dateApplied' && (
-          <DatePickerModal
-            title={label}
-            description={target}
-            value={current as string | null}
-            onSave={(value) => onCommit(value, 'save')}
-            onCancel={() => onCancel(true)}
-          />
+        {editing && field === 'dateApplied' && anchor && (
+          <DateAppliedNote anchor={anchor} onOpenHistory={onOpenHistory} onClose={onCancel} />
         )}
       </>
     )

@@ -3,14 +3,27 @@ import { z } from 'zod'
 
 /**
  * An application's status is a history of steps, oldest first. The first step is always
- * Applied; Accepted and Rejected end it. The current status is the last step, and the
- * date applied is the first step's date.
+ * Applied; Accepted and Rejected end it. After an Offer come only Negotiation, Accepted or
+ * a revised Offer. The current status is the last step, and the date applied is the first
+ * step's date.
  */
-export const STATUSES = ['Applied', 'Interview', 'Waiting', 'Offer', 'Rejected', 'Accepted'] as const
+export const STATUSES = ['Applied', 'Interview', 'Offer', 'Negotiation', 'Rejected', 'Accepted'] as const
 export type Status = (typeof STATUSES)[number]
 
 /** Statuses that end an application: no step can come after them. */
 export const FINAL_STATUSES: readonly Status[] = ['Accepted', 'Rejected']
+
+/**
+ * Once there is an Offer, the steps after it can only be these. A new Offer (a revised one)
+ * can't come straight after an Offer: a Negotiation step sits between them.
+ */
+export const AFTER_OFFER: readonly Status[] = ['Offer', 'Negotiation', 'Accepted']
+
+/** Statuses that can't come twice in a row: an Offer is revised, a Negotiation goes on. */
+export const NO_REPEAT: readonly Status[] = ['Offer', 'Negotiation']
+
+/** Statuses that were dropped. Stored steps with them are left out when read. */
+const RETIRED_STATUSES = ['Waiting']
 
 /** The most steps one history may have. */
 export const MAX_STEPS = 20
@@ -32,12 +45,17 @@ export const statusHistorySchema = z
   .superRefine((steps, ctx) => {
     const issue = (index: number, message: string) => ctx.addIssue({ code: 'custom', path: [index, 'status'], message })
     const last = steps.length - 1
+    const firstOffer = steps.findIndex((step) => step.status === 'Offer')
     steps.forEach((step, index) => {
+      const afterOffer = firstOffer >= 0 && index > firstOffer
       if (index === 0 && step.status !== 'Applied') issue(index, 'The first step must be Applied.')
       if (index > 0 && step.status === 'Applied') issue(index, 'Only the first step can be Applied.')
       if (FINAL_STATUSES.includes(step.status) && index !== last) issue(index, `${step.status} must be the last step.`)
-      if (step.status === 'Accepted' && !steps.slice(0, index).some((earlier) => earlier.status === 'Offer'))
-        issue(index, 'Accepted needs an Offer before it.')
+      if ((step.status === 'Accepted' || step.status === 'Negotiation') && !afterOffer)
+        issue(index, `${step.status} needs an Offer before it.`)
+      if (afterOffer && !AFTER_OFFER.includes(step.status)) issue(index, `${step.status} can't come after an Offer.`)
+      if (NO_REPEAT.includes(step.status) && steps[index - 1]?.status === step.status)
+        issue(index, `${step.status} can't follow another ${step.status}.`)
     })
     const ids = steps.map((step) => step.id).filter(Boolean)
     if (new Set(ids).size !== ids.length) ctx.addIssue({ code: 'custom', message: 'Step ids must be unique.' })
@@ -87,8 +105,18 @@ export function summarize(history: StatusStep[]): { status: Status; dateApplied:
 }
 
 /**
+ * Leaves out steps with a retired status (Waiting). An Offer or Negotiation that then sits
+ * straight before another of the same goes too: the later one is the one that stands.
+ */
+export function dropRetired(history: StatusStep[]): StatusStep[] {
+  const kept = history.filter((step) => !RETIRED_STATUSES.includes(step.status))
+  return kept.filter((step, index) => !(NO_REPEAT.includes(step.status) && kept[index + 1]?.status === step.status))
+}
+
+/**
  * A stored row in today's shape. Rows saved before histories have `status` and
  * `dateApplied` instead; they are converted here, with fixed step ids so every read agrees.
+ * Steps with a retired status are left out; the next history write saves the result.
  */
 export function withStatusHistory<T extends Record<string, unknown>>(
   row: T,
@@ -96,11 +124,13 @@ export function withStatusHistory<T extends Record<string, unknown>>(
   const { status, dateApplied, statusHistory, ...rest } = row
   return {
     ...rest,
-    statusHistory: Array.isArray(statusHistory)
-      ? (statusHistory as StatusStep[])
-      : historyFrom({ status: status as Status | undefined, dateApplied: dateApplied as string | null | undefined }, [
-          'legacy-applied',
-          'legacy-status',
-        ]),
+    statusHistory: dropRetired(
+      Array.isArray(statusHistory)
+        ? (statusHistory as StatusStep[])
+        : historyFrom({ status: status as Status | undefined, dateApplied: dateApplied as string | null | undefined }, [
+            'legacy-applied',
+            'legacy-status',
+          ]),
+    ),
   }
 }

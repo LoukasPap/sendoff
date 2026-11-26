@@ -9,6 +9,7 @@
 //   save-error   the first attempt of every save, archive and delete fails; "Retry" succeeds
 
 import { seedApplications } from '../data/seed'
+import { assignIds, historyProblem, withDerived } from '../lib/statusHistory'
 import type { Application, ApplicationDraft } from '../types'
 import { ApiError, type Api } from './types'
 
@@ -24,11 +25,18 @@ const scenario: Scenario =
 const LOAD_DELAY = 800
 const SAVE_DELAY = 600
 
-let database: Application[] = scenario === 'empty' ? [] : seedApplications.map((a) => ({ ...a }))
+const clone = (app: Application): Application => ({ ...app, statusHistory: app.statusHistory.map((step) => ({ ...step })) })
+
+let database: Application[] = scenario === 'empty' ? [] : seedApplications.map(clone)
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
-const clone = (app: Application): Application => ({ ...app })
+/** Gives new steps their ids and refuses a history the server would refuse. */
+function checkedHistory(patch: Partial<ApplicationDraft>): Partial<ApplicationDraft> {
+  if (!patch.statusHistory) return patch
+  if (historyProblem(patch.statusHistory)) throw new ApiError('The server rejected the request.', 400)
+  return { ...patch, statusHistory: assignIds(patch.statusHistory, () => crypto.randomUUID()) }
+}
 
 export const mockApi: Api = {
   /** `attempt` is 1 for the first request and increases with each user-triggered retry. */
@@ -42,7 +50,7 @@ export const mockApi: Api = {
   async create(draft: ApplicationDraft, attempt = 1): Promise<Application> {
     await wait(SAVE_DELAY)
     if (scenario === 'save-error' && attempt === 1) throw new ApiError('The server could not be reached.')
-    const created: Application = { ...draft, id: crypto.randomUUID(), archived: false }
+    const created = withDerived({ ...draft, ...checkedHistory(draft), id: crypto.randomUUID(), archived: false }) as Application
     database = [...database, created]
     return clone(created)
   },
@@ -52,7 +60,7 @@ export const mockApi: Api = {
     if (scenario === 'save-error' && attempt === 1) throw new ApiError('The server could not be reached.')
     const current = database.find((a) => a.id === id)
     if (!current) throw new ApiError('This application no longer exists.')
-    const updated: Application = { ...current, ...patch }
+    const updated = withDerived({ ...current, ...checkedHistory(patch) })
     database = database.map((a) => (a.id === id ? updated : a))
     return clone(updated)
   },

@@ -1,5 +1,6 @@
 import { FIELDS, STATUSES, type ApplicationDraft, type FieldKey, type FieldValue, type Status } from '../types'
 import { isValidISODate } from './dates'
+import { historyProblem, newStep } from './statusHistory'
 
 export type ValidationResult = { ok: true; value: FieldValue } | { ok: false; message: string }
 
@@ -31,7 +32,7 @@ export function validateField(field: FieldKey, raw: string | number | null): Val
     case 'status':
       return (STATUSES as readonly string[]).includes(text)
         ? { ok: true, value: text }
-        : { ok: false, message: 'Choose Applied, Interview, Rejected or Offer.' }
+        : { ok: false, message: `Choose ${STATUSES.slice(0, -1).join(', ')} or ${STATUSES[STATUSES.length - 1]}.` }
     case 'dateApplied':
       if (text === '') return { ok: true, value: null }
       return isValidISODate(text) ? { ok: true, value: text } : { ok: false, message: 'Enter a valid date.' }
@@ -72,15 +73,22 @@ export function validateDraft(input: DraftInput, salaryBadInput = false): DraftV
   const firstInvalid = FIELDS.find((field) => errors[field]) ?? null
   if (firstInvalid) return { draft: null, errors, firstInvalid }
 
+  // A new application starts with its Applied step; a later status picked in the draft row
+  // follows it, undated.
+  const status = values.status as Status
+  const statusHistory = [newStep('Applied', values.dateApplied as string | null)]
+  if (status !== 'Applied') statusHistory.push(newStep(status))
+  const problem = historyProblem(statusHistory)
+  if (problem) return { draft: null, errors: { status: problem }, firstInvalid: 'status' }
+
   return {
     draft: {
       role: values.role as string,
       company: values.company as string,
       salary: values.salary as number | null,
-      status: values.status as Status,
       foundAt: values.foundAt as string,
       notes: values.notes as string,
-      dateApplied: values.dateApplied as string | null,
+      statusHistory,
     },
     errors,
     firstInvalid: null,

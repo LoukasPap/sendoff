@@ -213,7 +213,11 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
           { status: 'Interview', date: null },
         ],
         [{ status: 'Applied', date: 'yesterday' }],
-        Array.from({ length: 21 }, (_, i) => ({ status: i === 0 ? 'Applied' : 'Waiting', date: null })),
+        Array.from({ length: 21 }, (_, i) => ({ status: i === 0 ? 'Applied' : 'Interview', date: null })),
+        [
+          { status: 'Applied', date: null },
+          { status: 'Waiting', date: null },
+        ],
       ]
       const { id } = await (await call('judy', 'POST', '/applications', valid)).json()
       for (const statusHistory of bad) {
@@ -233,7 +237,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
           TableName: tableName,
           Item: {
             ...valid,
-            status: 'Waiting',
+            status: 'Offer',
             userId: 'kate',
             id,
             archived: false,
@@ -243,7 +247,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
         }),
       )
       const [old] = await (await call('kate', 'GET', '/applications')).json()
-      assert.equal(old.status, 'Waiting')
+      assert.equal(old.status, 'Offer')
       assert.equal(old.dateApplied, '2026-10-28')
       assert.deepEqual(
         old.statusHistory.map((s: { id: string }) => s.id),
@@ -251,14 +255,14 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
       )
 
       await call('kate', 'PATCH', `/applications/${id}`, { notes: 'Still waiting' })
-      await call('kate', 'PATCH', `/applications/${id}`, { status: 'Interview' })
+      await call('kate', 'PATCH', `/applications/${id}`, { status: 'Negotiation' })
       const { Item } = await client.send(new GetCommand({ TableName: tableName, Key: { userId: 'kate', id } }))
       assert.equal('status' in Item!, false)
       assert.equal('dateApplied' in Item!, false)
       assert.equal(Item!.notes, 'Still waiting')
       assert.deepEqual(
         Item!.statusHistory.map((s: { status: string }) => s.status),
-        ['Applied', 'Waiting', 'Interview'],
+        ['Applied', 'Offer', 'Negotiation'],
       )
     })
   })

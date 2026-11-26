@@ -32,6 +32,29 @@
   --offer-text: #277456;
   --rejected-bg: #f8ecee;
   --rejected-text: #9c5d64;
+  /* Accepted and Negotiation have no Figma swatch; picked to sit beside the four above. */
+  --accepted-bg: #84e6c3;
+  --accepted-text: #123d31;
+  --negotiation-bg: #e9f1fc;
+  --negotiation-text: #2f5f9e;
+
+  /* Timeline points in the status history: Applied and Interview are from Figma. */
+  --point-Applied: #84e6c3;
+  --point-Interview: #eab65a;
+  --point-Offer: #3fae7c;
+  --point-Negotiation: #5b8fd6;
+  --point-Rejected: #d9828c;
+  --point-Accepted: #167454;
+
+  /* Status history panel */
+  --history-bg: #f0faf5;
+  --history-border: #cee2d7;
+  --history-muted: #657080;
+  --history-add-bg: #d7f5e8;
+  --history-cancel-bg: #e5eee9;
+  --history-cancel-hover: #d9e6df;
+  --warning-bg: #fcf3df;
+  --warning-text: #8a5a12;
 
   --danger: #b3261e;
   --danger-bg: #fdf0ef;
@@ -73,6 +96,23 @@
   --offer-text: #85d5af;
   --rejected-bg: #3c272e;
   --rejected-text: #e5a0ac;
+  --accepted-bg: #2e6a58;
+  --accepted-text: #c9f6e4;
+  --negotiation-bg: #1e2c40;
+  --negotiation-text: #a9c8f2;
+  --point-Negotiation: #7fa9e6;
+
+  --point-Accepted: #84e6c3;
+  --point-Applied: #b3c4dc;
+
+  --history-bg: #142320;
+  --history-border: #2e4a40;
+  --history-muted: #a0a7b6;
+  --history-add-bg: #1b3a33;
+  --history-cancel-bg: #23332d;
+  --history-cancel-hover: #2c403a;
+  --warning-bg: #3b301d;
+  --warning-text: #e9be73;
 
   --danger: #f2a5ad;
   --danger-bg: #3a1f23;
