@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 import type { AddressInfo } from 'node:net'
 import { CreateTableCommand, DeleteTableCommand } from '@aws-sdk/client-dynamodb'
+import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb'
 import { buildApp } from '../src/build-app.ts'
 import { loadConfig } from '../src/config.ts'
 import { decodeTime, monotonicFactory } from 'ulid'
@@ -145,6 +146,121 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
       ).status,
       400,
     )
+  })
+
+  describe('status history', () => {
+    const withHistory = (statusHistory: unknown) => {
+      const { status: _status, dateApplied: _date, ...rest } = valid
+      return { ...rest, statusHistory }
+    }
+
+    test('legacy fields become a history, and the current status is derived', async () => {
+      const app = await (await call('judy', 'POST', '/applications', valid)).json()
+      assert.deepEqual(
+        app.statusHistory.map((s: { status: string; date: string | null }) => [s.status, s.date]),
+        [['Applied', '2026-10-28']],
+      )
+      assert.equal(app.status, 'Applied')
+      assert.equal(app.dateApplied, '2026-10-28')
+
+      const offer = await (await call('judy', 'PATCH', `/applications/${app.id}`, { status: 'Offer' })).json()
+      assert.deepEqual(
+        offer.statusHistory.map((s: { status: string }) => s.status),
+        ['Applied', 'Offer'],
+      )
+      assert.equal(offer.statusHistory[0].id, app.statusHistory[0].id, 'existing steps keep their ids')
+      assert.equal(offer.status, 'Offer')
+
+      const accepted = await call('judy', 'PATCH', `/applications/${app.id}`, { status: 'Accepted' })
+      assert.equal(accepted.status, 200, 'Accepted after the Offer is fine')
+      assert.equal((await accepted.json()).status, 'Accepted')
+    })
+
+    test('create and replace a whole history', async () => {
+      const created = await call(
+        'judy',
+        'POST',
+        '/applications',
+        withHistory([
+          { status: 'Applied', date: '2026-10-01' },
+          { status: 'Interview', date: '2026-10-08' },
+        ]),
+      )
+      assert.equal(created.status, 201)
+      const app = await created.json()
+      assert.equal(app.status, 'Interview')
+      assert.equal(app.dateApplied, '2026-10-01')
+      assert.ok(app.statusHistory.every((s: { id: string }) => s.id))
+
+      const steps = [...app.statusHistory, { status: 'Offer', date: null }, { status: 'Accepted', date: '2026-10-20' }]
+      const patched = await (await call('judy', 'PATCH', `/applications/${app.id}`, { statusHistory: steps })).json()
+      assert.equal(patched.status, 'Accepted')
+      assert.equal(patched.statusHistory.length, 4)
+      assert.deepEqual(patched.statusHistory.slice(0, 2), app.statusHistory)
+    })
+
+    test('rejects histories that break the rules', async () => {
+      const bad = [
+        [],
+        [{ status: 'Interview', date: null }],
+        [
+          { status: 'Applied', date: null },
+          { status: 'Accepted', date: null },
+        ],
+        [
+          { status: 'Applied', date: null },
+          { status: 'Rejected', date: null },
+          { status: 'Interview', date: null },
+        ],
+        [{ status: 'Applied', date: 'yesterday' }],
+        Array.from({ length: 21 }, (_, i) => ({ status: i === 0 ? 'Applied' : 'Waiting', date: null })),
+      ]
+      const { id } = await (await call('judy', 'POST', '/applications', valid)).json()
+      for (const statusHistory of bad) {
+        const label = JSON.stringify(statusHistory).slice(0, 80)
+        assert.equal((await call('judy', 'POST', '/applications', withHistory(statusHistory))).status, 400, label)
+        assert.equal((await call('judy', 'PATCH', `/applications/${id}`, { statusHistory })).status, 400, label)
+      }
+      // Sent the old way, Accepted without an Offer is refused too.
+      await call('judy', 'PATCH', `/applications/${id}`, { status: 'Rejected' })
+      assert.equal((await call('judy', 'PATCH', `/applications/${id}`, { status: 'Accepted' })).status, 400)
+    })
+
+    test('a row saved before histories is read as one and converted on the next status write', async () => {
+      const id = newId()
+      await client.send(
+        new PutCommand({
+          TableName: tableName,
+          Item: {
+            ...valid,
+            status: 'Waiting',
+            userId: 'kate',
+            id,
+            archived: false,
+            createdAt: '2026-10-28T00:00:00.000Z',
+            updatedAt: '2026-10-28T00:00:00.000Z',
+          },
+        }),
+      )
+      const [old] = await (await call('kate', 'GET', '/applications')).json()
+      assert.equal(old.status, 'Waiting')
+      assert.equal(old.dateApplied, '2026-10-28')
+      assert.deepEqual(
+        old.statusHistory.map((s: { id: string }) => s.id),
+        ['legacy-applied', 'legacy-status'],
+      )
+
+      await call('kate', 'PATCH', `/applications/${id}`, { notes: 'Still waiting' })
+      await call('kate', 'PATCH', `/applications/${id}`, { status: 'Interview' })
+      const { Item } = await client.send(new GetCommand({ TableName: tableName, Key: { userId: 'kate', id } }))
+      assert.equal('status' in Item!, false)
+      assert.equal('dateApplied' in Item!, false)
+      assert.equal(Item!.notes, 'Still waiting')
+      assert.deepEqual(
+        Item!.statusHistory.map((s: { status: string }) => s.status),
+        ['Applied', 'Waiting', 'Interview'],
+      )
+    })
   })
 
   describe('import', () => {
