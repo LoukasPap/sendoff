@@ -2,7 +2,7 @@
 // (backend/src/status-history.ts); the UI keeps the user from breaking them in the first place.
 // See docs/status-history.md.
 
-import { AFTER_OFFER, FINAL_STATUSES, MAX_STEPS, NO_REPEAT, STATUSES, type Application, type Status, type StatusStep } from '../types'
+import { AFTER_OFFER, FINAL_STATUSES, MAX_STEPS, NO_REPEAT, STATUSES, type Application, type Status, type StatusStep } from './types'
 
 const NEW_PREFIX = 'new-'
 let counter = 0

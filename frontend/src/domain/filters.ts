@@ -1,4 +1,4 @@
-import type { Application, SortDirection, StatusFilter } from '../types'
+import type { Application, SortDirection, StatusFilter } from './types'
 
 export function matchesFilters(app: Application, query: string, status: StatusFilter): boolean {
   if (status !== 'All' && app.status !== status) return false

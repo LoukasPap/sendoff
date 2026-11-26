@@ -2,8 +2,8 @@
 // Same contract as httpApi, so the UI does not know which one it is talking to.
 
 import { monotonicFactory } from 'ulid'
-import { assignIds, dropRetired, historyProblem, legacyHistory, withDerived } from '../lib/statusHistory'
-import type { Application, ApplicationDraft, Status } from '../types'
+import { assignIds, dropRetired, historyProblem, legacyHistory, withDerived } from '../domain/statusHistory'
+import type { Application, ApplicationDraft, Status } from '../domain/types'
 import { ApiError, type Api } from './types'
 
 const STORAGE_KEY = 'sendoff.applications'

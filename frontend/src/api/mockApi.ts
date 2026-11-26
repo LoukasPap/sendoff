@@ -9,8 +9,8 @@
 //   save-error   the first attempt of every save, archive and delete fails; "Retry" succeeds
 
 import { seedApplications } from '../data/seed'
-import { assignIds, historyProblem, withDerived } from '../lib/statusHistory'
-import type { Application, ApplicationDraft } from '../types'
+import { assignIds, historyProblem, withDerived } from '../domain/statusHistory'
+import type { Application, ApplicationDraft } from '../domain/types'
 import { ApiError, type Api } from './types'
 
 type Scenario = 'empty' | 'loading' | 'load-error' | 'save-error' | null

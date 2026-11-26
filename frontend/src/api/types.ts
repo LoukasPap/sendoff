@@ -1,4 +1,4 @@
-import type { Application, ApplicationDraft } from '../types'
+import type { Application, ApplicationDraft } from '../domain/types'
 
 export class ApiError extends Error {
   /** HTTP status, or 0 when the server could not be reached. */

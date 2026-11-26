@@ -1,4 +1,4 @@
-import type { Application, FieldKey, FieldValue } from '../types'
+import type { Application, FieldKey, FieldValue } from '../domain/types'
 import { formatDate } from './dates'
 
 const eur = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
