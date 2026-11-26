@@ -20,7 +20,7 @@ provider "aws" {
   endpoints {
     dynamodb   = "http://localstack:4566"
     sqs        = "http://localstack:4566"
-    sns        = "http://localstack:4566"
+    events     = "http://localstack:4566"
     cognitoidp = "http://cognito:9229"
   }
 }

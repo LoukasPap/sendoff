@@ -23,8 +23,8 @@ output "dlq_url" {
   value = module.sendoff.dlq_url
 }
 
-output "topic_arn" {
-  value = module.sendoff.topic_arn
+output "event_bus_name" {
+  value = module.sendoff.event_bus_name
 }
 
 output "user_pool_id" {

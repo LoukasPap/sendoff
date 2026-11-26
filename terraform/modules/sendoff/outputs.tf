@@ -6,9 +6,10 @@ output "dlq_url" {
   value = aws_sqs_queue.events_dlq.url
 }
 
-output "topic_arn" {
-  value = aws_sns_topic.events.arn
-}
+output "applications_stream_arn" { value = aws_dynamodb_table.applications.stream_arn }
+output "event_bus_name" { value = aws_cloudwatch_event_bus.main.name }
+output "event_bus_arn" { value = aws_cloudwatch_event_bus.main.arn }
+output "dlq_arn" { value = aws_sqs_queue.events_dlq.arn }
 
 output "user_pool_id" {
   value = aws_cognito_user_pool.main.id

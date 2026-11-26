@@ -2,19 +2,25 @@ services:
   localstack:
     image: localstack/localstack
     ports:
-      - "4566:4566"
+      - '4566:4566'
     environment:
-      - SERVICES=sqs,sns,dynamodb
+      - SERVICES=sqs,dynamodb,dynamodbstreams,events
       - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN}
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4566/_localstack/health')"]
+      test:
+        [
+          'CMD',
+          'python3',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://localhost:4566/_localstack/health')",
+        ]
       interval: 5s
       retries: 20
 
   cognito:
     image: jagregory/cognito-local
     ports:
-      - "9229:9229"
+      - '9229:9229'
     volumes:
       - ./.cognito:/app/.cognito
 
@@ -23,7 +29,7 @@ services:
     working_dir: /workspace/local
     volumes:
       - ./terraform:/workspace
-    entrypoint: ["/bin/sh", "-c", "terraform init && terraform apply -auto-approve"]
+    entrypoint: ['/bin/sh', '-c', 'terraform init && terraform apply -auto-approve']
     depends_on:
       localstack:
         condition: service_healthy
@@ -33,7 +39,7 @@ services:
   grafana:
     image: grafana/grafana
     ports:
-      - "3000:3000"
+      - '3000:3000'
     volumes:
       - grafana-data:/var/lib/grafana
 

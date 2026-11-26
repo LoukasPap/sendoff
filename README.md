@@ -10,17 +10,21 @@ A job-application tracker: a spreadsheet-like table of the jobs you applied to, 
 Browser ── CloudFront ── S3 (React app)
    │
    └── API Gateway (HTTP API) ── Lambda "api" (Express) ── DynamoDB "applications"
-                                      │
-                                      └── SNS "events" ── SQS ── Lambda "worker" ── DynamoDB "application-activity"
-                                                           └── DLQ (failed messages)
+                                                                │ stream
+                                                   Lambda "publisher"
+                                                                │
+                                                   EventBridge bus "sendoff"
+                                                                │ rule "activity"
+                                     SQS ── Lambda "worker" ── DynamoDB "application-activity"
+                                      └── DLQ (failed messages, alarm emails the operator)
 Sign-in: Cognito Hosted UI, Google only.
 ```
 
 - **Frontend** (`frontend/`): React 19, TypeScript, Vite. Guests use `localStorage`; on sign-in their applications are imported to the account.
 - **API** (`backend/`): Express 5 on Node, run on Lambda through `serverless-http`. Validates input with Zod, verifies Cognito access tokens, and stores applications in DynamoDB.
-- **Events**: every change publishes an event to SNS. A worker Lambda reads them from SQS and writes an activity log; messages that keep failing go to a dead-letter queue.
+- **Events**: the API only writes to DynamoDB. The table's stream feeds a publisher Lambda that turns each change into a domain event (`application.created`, `.updated`, `.archived`, `.deleted`) and puts it on an EventBridge bus, so no event is lost when a write succeeds. A rule routes events to SQS, where a worker Lambda writes an activity log; messages that keep failing go to a dead-letter queue. Event ids come from the stream record, so retries never log an event twice.
 - **Logging**: structured JSON logs with Pino, one line per request, tagged with the API Gateway request id, readable in CloudWatch Logs Insights.
-- **Infrastructure** (`terraform/`): everything is Terraform. `modules/sendoff` holds the shared resources (tables, SNS/SQS, Cognito), `aws/` adds Lambda, API Gateway, S3/CloudFront and the GitHub deploy role, and `local/` points the module at LocalStack.
+- **Infrastructure** (`terraform/`): everything is Terraform. `modules/sendoff` holds the shared resources (tables and stream, event bus and rules, SQS, Cognito), `aws/` adds Lambda, API Gateway, S3/CloudFront and the GitHub deploy role, and `local/` points the module at LocalStack.
 - **CI/CD** (`.github/workflows/ci.yml`): every pull request runs the backend tests against DynamoDB Local and builds the frontend. A merge to `main` deploys: GitHub Actions assumes an AWS role through OIDC (no stored AWS keys), runs `terraform apply`, and uploads the frontend.
 
 ## Features
@@ -40,12 +44,13 @@ Needs Node 26, Docker and a LocalStack auth token (`LOCALSTACK_AUTH_TOKEN`).
 # 1. Local AWS (LocalStack), Cognito emulator, Grafana, and the local Terraform apply
 docker compose up -d
 
-# 2. API on http://localhost:3001 and the event worker
+# 2. API on http://localhost:3001, the event publisher and the event worker
 cd backend
 cp .env.example .env
 npm install
 npm run dev
-npm run worker      # in a second terminal
+npm run publisher   # in a second terminal: reads the table's stream, sends events to the bus
+npm run worker      # in a third terminal: writes the activity log
 
 # 3. Frontend on http://localhost:5173
 cd frontend
@@ -62,7 +67,7 @@ Locally the API runs with `AUTH_MODE=dev`, which trusts an `x-dev-user-id` heade
 | --- | --- | --- |
 | `backend/` | `npm test` | Tests (Node test runner, needs DynamoDB on `DYNAMODB_ENDPOINT`) |
 | `backend/` | `npm run typecheck` | TypeScript check |
-| `backend/` | `npm run build` | Bundles both Lambdas with esbuild into `dist/` |
+| `backend/` | `npm run build` | Bundles the Lambdas (api, publisher, worker) with esbuild into `dist/` |
 | `frontend/` | `npm run build` | Typecheck and production build |
 | `frontend/` | `npm run lint` | oxlint |
 
@@ -96,10 +101,10 @@ frontend/src/
   components/   UI, each with a CSS module
   lib/          dates, formatting, validation, filtering
 backend/
-  app.ts, worker.ts      local entry points
-  lambda/                Lambda handlers (api, worker)
-  src/                   Express app, routes, auth, repository, events, logger
-  test/                  API, worker and Lambda tests
+  app.ts, publisher.ts, worker.ts   local entry points
+  lambda/                Lambda handlers (api, publisher, worker)
+  src/                   Express app, routes, auth, repository, stream-to-event mapping, publisher, logger
+  test/                  API, events, publisher, worker and Lambda tests
 terraform/
   modules/sendoff/       shared resources
   aws/                   production (AWS)

@@ -19,8 +19,9 @@ const envSchema = z
     ACTIVITY_TABLE_NAME: z.string().min(1).default('application-activity'),
     /** Set to point the SDK at LocalStack or DynamoDB Local. Leave unset on AWS. */
     DYNAMODB_ENDPOINT: z.url().optional(),
-    SNS_TOPIC_ARN: z.string().min(1).optional(),
-    SNS_ENDPOINT: z.url().optional(),
+    /** The EventBridge bus the publisher sends application events to. */
+    EVENT_BUS_NAME: z.string().min(1).default('sendoff'),
+    EVENTBRIDGE_ENDPOINT: z.url().optional(),
     SQS_QUEUE_URL: z.string().min(1).optional(),
     SQS_ENDPOINT: z.url().optional(),
     SQS_DLQ_URL: z.string().min(1).optional(),
