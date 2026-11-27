@@ -8,8 +8,10 @@ import { errorHandler, notFound } from './errors.ts'
 import { logger } from './logger.ts'
 import type { ApplicationRepository } from './repository.ts'
 import { applicationsRouter } from './routes/applications.ts'
+import { settingsRouter } from './routes/settings.ts'
+import type { SettingsRepository } from './settings.ts'
 
-export function buildApp(config: Config, repository: ApplicationRepository): Express {
+export function buildApp(config: Config, repository: ApplicationRepository, settings: SettingsRepository): Express {
   const app = express()
   app.disable('x-powered-by')
   // One log line per request, written when the response finishes. It sits first so it also
@@ -38,7 +40,7 @@ export function buildApp(config: Config, repository: ApplicationRepository): Exp
   app.use(
     cors({
       origin: config.CORS_ORIGINS,
-      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
       allowedHeaders: ['content-type', 'authorization', 'x-dev-user-id'],
       maxAge: 600,
     }),
@@ -51,7 +53,9 @@ export function buildApp(config: Config, repository: ApplicationRepository): Exp
     res.json({ status: 'ok' })
   })
 
-  app.use('/applications', createAuthMiddleware(config), applicationsRouter(repository))
+  const auth = createAuthMiddleware(config)
+  app.use('/applications', auth, applicationsRouter(repository))
+  app.use('/settings', auth, settingsRouter(settings))
 
   app.use(notFound)
   app.use(errorHandler)

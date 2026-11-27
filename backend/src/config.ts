@@ -17,6 +17,8 @@ const envSchema = z
     AWS_REGION: z.string().min(1).default('eu-central-1'),
     TABLE_NAME: z.string().min(1).default('applications'),
     ACTIVITY_TABLE_NAME: z.string().min(1).default('application-activity'),
+    /** One item per user: their board settings. */
+    SETTINGS_TABLE_NAME: z.string().min(1).default('user-settings'),
     /** Set to point the SDK at LocalStack or DynamoDB Local. Leave unset on AWS. */
     DYNAMODB_ENDPOINT: z.url().optional(),
     /** The EventBridge bus the publisher sends application events to. */

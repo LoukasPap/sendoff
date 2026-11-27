@@ -5,6 +5,7 @@ import serverless from 'serverless-http'
 import { buildApp } from '../src/build-app.ts'
 import { loadConfig } from '../src/config.ts'
 import type { ApplicationRepository } from '../src/repository.ts'
+import { DEFAULT_SETTINGS, type SettingsRepository } from '../src/settings.ts'
 
 // Checks the Lambda adapter around Express with the event API Gateway (HTTP API) sends.
 // No database: the repository is a stub.
@@ -42,7 +43,15 @@ const repository: ApplicationRepository = {
 }
 
 const config = loadConfig({ AUTH_MODE: 'dev', NODE_ENV: 'test' })
-const handler = serverless(buildApp(config, repository))
+const settings: SettingsRepository = {
+  async get() {
+    return DEFAULT_SETTINGS
+  },
+  async save() {
+    throw new Error('not used')
+  },
+}
+const handler = serverless(buildApp(config, repository, settings))
 
 function httpApiEvent(method: string, path: string, headers: Record<string, string> = {}): APIGatewayProxyEventV2 {
   return {

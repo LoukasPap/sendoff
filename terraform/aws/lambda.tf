@@ -62,8 +62,9 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = merge(local.common_env, {
-      TABLE_NAME   = module.sendoff.applications_table_name
-      CORS_ORIGINS = join(",", local.cors_origins)
+      TABLE_NAME          = module.sendoff.applications_table_name
+      SETTINGS_TABLE_NAME = module.sendoff.settings_table_name
+      CORS_ORIGINS        = join(",", local.cors_origins)
     })
   }
 
