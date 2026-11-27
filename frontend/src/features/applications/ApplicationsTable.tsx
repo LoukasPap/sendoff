@@ -8,9 +8,10 @@ import {
   type Application,
   type FieldKey,
   type SortDirection,
+  type Status,
   type StatusFilter,
 } from '../../domain/types'
-import type { BoardSettings } from '../../state/boardSettings'
+import type { BoardSettings } from '../../domain/boardSettings'
 import { Icon } from '../../ui/Icon'
 import styles from './ApplicationsTable.module.css'
 import { ApplicationRow } from './ApplicationRow'
@@ -37,6 +38,8 @@ export interface ApplicationsListProps {
   labelledBy: string
   /** Which columns show and when a row warns that its status hasn't changed. */
   board: BoardSettings
+  /** Rows whose status changed away from the status tab, with their new status. */
+  moved: ReadonlyMap<string, Status>
 }
 
 /** The narrowest the Notes column gets; it takes whatever width the other columns leave. */
@@ -72,6 +75,7 @@ export function ApplicationsTable({
   panelId,
   labelledBy,
   board,
+  moved,
 }: ApplicationsListProps) {
   const fields = visibleFields(board.hidden)
   const columns = fields.length + 1
@@ -93,7 +97,7 @@ export function ApplicationsTable({
   } else {
     body = rows.map((app) => (
       <Fragment key={app.id}>
-        <ApplicationRow {...controls.rowProps(app)} />
+        <ApplicationRow {...controls.rowProps(app)} movedTo={moved.get(app.id)} />
         <RowHistory
           app={app}
           controls={controls}

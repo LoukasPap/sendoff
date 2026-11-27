@@ -1,12 +1,17 @@
+/* As tall as the cell it replaces (60px), so the row keeps its height while editing. */
 .editor {
-  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 60px;
+  padding: 0 8px;
 }
 
 .control {
   display: block;
   width: 100%;
-  min-height: 36px;
-  padding: 8px 10px;
+  height: 36px;
+  padding: 0 10px;
   border: 2px solid var(--primary);
   border-radius: 7px;
   background: var(--surface);
@@ -23,18 +28,39 @@
   border-color: var(--danger);
 }
 
+/* Floats under the cell instead of pushing the row taller. */
 .error {
-  margin-top: 6px;
+  position: absolute;
+  top: calc(100% - 6px);
+  right: 8px;
+  left: 8px;
+  z-index: 3;
+  padding: 6px 10px;
+  border: 1px solid var(--danger);
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
   color: var(--danger);
   font-size: 12px;
 }
 
+/*
+ * Tablet: the field it replaces takes 20px of height (a 28px button pulled in by 4px each side),
+ * so the 36px editor is pulled in by 8px each side to take the same room.
+ */
 .compact {
+  position: relative;
+  height: 36px;
+  margin: -8px -6px;
   padding: 0;
 }
 
 .compact .control {
-  min-height: 36px;
-  padding: 6px 10px;
   font-size: 14px;
+}
+
+.compact .error {
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
 }

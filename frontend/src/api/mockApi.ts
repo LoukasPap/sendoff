@@ -9,6 +9,7 @@
 //   save-error   the first attempt of every save, archive and delete fails; "Retry" succeeds
 
 import { seedApplications } from '../data/seed'
+import { DEFAULT_BOARD_SETTINGS, parseBoardSettings, type BoardSettings } from '../domain/boardSettings'
 import { assignIds, historyProblem, withDerived } from '../domain/statusHistory'
 import type { Application, ApplicationDraft } from '../domain/types'
 import { ApiError, type Api } from './types'
@@ -28,6 +29,7 @@ const SAVE_DELAY = 600
 const clone = (app: Application): Application => ({ ...app, statusHistory: app.statusHistory.map((step) => ({ ...step })) })
 
 let database: Application[] = scenario === 'empty' ? [] : seedApplications.map(clone)
+let settings: BoardSettings = DEFAULT_BOARD_SETTINGS
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
@@ -79,5 +81,16 @@ export const mockApi: Api = {
     if (scenario === 'save-error' && attempt === 1) throw new ApiError('The server could not be reached.')
     if (!database.some((a) => a.id === id)) throw new ApiError('This application no longer exists.')
     database = database.filter((a) => a.id !== id)
+  },
+
+  async getSettings(): Promise<BoardSettings> {
+    return { ...settings, hidden: [...settings.hidden] }
+  },
+
+  async saveSettings(next: BoardSettings, attempt = 1): Promise<BoardSettings> {
+    await wait(SAVE_DELAY)
+    if (scenario === 'save-error' && attempt === 1) throw new ApiError('The server could not be reached.')
+    settings = parseBoardSettings(next)
+    return { ...settings, hidden: [...settings.hidden] }
   },
 }

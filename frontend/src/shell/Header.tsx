@@ -36,26 +36,23 @@ export function Header() {
 
       <div className={styles.right}>
         <span className={styles.workspace}>{user ? 'Synced to your account' : 'Saved in this browser'}</span>
-        <div className={styles.switch} role="group" aria-label="Appearance">
-          <button
-            type="button"
-            className={`${styles.option} ${theme === 'light' ? styles.active : ''}`}
-            aria-pressed={theme === 'light'}
-            aria-label="Light mode"
-            onClick={() => setTheme('light')}
-          >
+        <button
+          type="button"
+          role="switch"
+          className={`${styles.switch} ${theme === 'dark' ? styles.dark : ''}`}
+          aria-checked={theme === 'dark'}
+          aria-label="Dark mode"
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        >
+          <span className={styles.knob} aria-hidden="true" />
+          <span className={styles.option}>
             <Icon name="sun" />
-          </button>
-          <button
-            type="button"
-            className={`${styles.option} ${theme === 'dark' ? styles.active : ''}`}
-            aria-pressed={theme === 'dark'}
-            aria-label="Dark mode"
-            onClick={() => setTheme('dark')}
-          >
+          </span>
+          <span className={styles.option}>
             <Icon name="moon" />
-          </button>
-        </div>
+          </span>
+        </button>
         {user ? (
           <>
             <span

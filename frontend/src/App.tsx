@@ -14,7 +14,8 @@ import { describe, pluralise } from './lib/format'
 import { tabId } from './lib/ids'
 import { useAnnounce } from './state/announcer'
 import { useViewport } from './state/viewport'
-import { useBoardSettings } from './state/boardSettings'
+import { useBoardSettings } from './features/applications/useBoardSettings'
+import { useMovedRows } from './features/applications/useMovedRows'
 import { useApplications } from './features/applications/useApplications'
 import { FIELD_LABELS, STATUS_FILTERS, type Application, type SortDirection, type StatusFilter } from './domain/types'
 
@@ -24,7 +25,7 @@ export default function App() {
   const store = useApplications()
   const announce = useAnnounce()
   const viewport = useViewport()
-  const [board, setBoard] = useBoardSettings()
+  const { settings: board, save: saveBoard } = useBoardSettings()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('All')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
@@ -47,13 +48,14 @@ export default function App() {
   const saving = useMemo(() => Object.values(store.pending).find((edit) => edit.phase === 'saving'), [store.pending])
   const savingApp = saving && items.find((app) => app.id === saving.id)
 
+  const moved = useMovedRows(items, status, query)
   const rows = useMemo(
     () =>
       sortByDate(
-        items.filter((app) => matchesFilters(app, query, status)),
+        items.filter((app) => matchesFilters(app, query, status) || moved.has(app.id)),
         sortDirection,
       ),
-    [items, query, status, sortDirection],
+    [items, query, status, sortDirection, moved],
   )
 
   // Announce how many rows a search or tab change leaves, once the user stops typing.
@@ -146,6 +148,7 @@ export default function App() {
     panelId: PANEL_ID,
     labelledBy: tabId(status),
     board,
+    moved,
   }
 
   return (
@@ -156,11 +159,6 @@ export default function App() {
           <div className={styles.intro}>
             <div className={styles.titleRow}>
               <h1 className={styles.title}>Applications</h1>
-              {loadState === 'ready' && (
-                <span className={styles.count} aria-label={pluralise(items.length, 'application')}>
-                  {items.length}
-                </span>
-              )}
             </div>
             <p className={styles.subtitle}>Every opportunity, one place. Keep your job search moving.</p>
           </div>
@@ -188,7 +186,7 @@ export default function App() {
             saving={Boolean(saving)}
             panelId={PANEL_ID}
             board={board}
-            onBoardChange={setBoard}
+            onBoardSave={saveBoard}
           />
 
           {notice && (

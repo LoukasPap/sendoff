@@ -6,11 +6,11 @@ Each layer may import from the layers above it in this table, never from the one
 
 | Folder | What goes here | May import |
 | --- | --- | --- |
-| `domain/` | Types and rules of the app, with no React: `types`, `statusHistory`, `filters`, `validation` | `lib/` |
+| `domain/` | Types and rules of the app, with no React: `types`, `statusHistory`, `filters`, `validation`, `boardSettings` | `lib/` |
 | `lib/` | Small helpers: `dates`, `focus`, `focusTrap`, `format`, `ids` | `domain/` types only |
 | `data/` | Demo and seed data | `domain/`, `lib/` |
 | `api/` | Talking to the backend, plus the local and mock versions of it | `domain/`, `lib/`, `data/` |
-| `state/` | App-wide React state: the screen-reader announcer, the theme, the viewport (desktop, tablet or mobile), the board settings (hidden columns, reminder days; kept in this browser) | `domain/`, `lib/` |
+| `state/` | App-wide React state: the screen-reader announcer, the theme, the viewport (desktop, tablet or mobile) | `domain/`, `lib/` |
 | `ui/` | Generic building blocks with no app knowledge: `Icon`, `Modal`, `BottomDrawer`, `ConfirmDialog`, `DatePickerModal` | `domain/`, `lib/`, `state/` |
 | `shell/` | The page frame around the features: `Header`, `GuestImportDialog` | everything above, not `features/` |
 | `features/<name>/` | One part of the app: its components, hooks and styles | everything above |
@@ -48,6 +48,8 @@ desktop, the stacked list on tablet, the cards and drawers on mobile.
 | `JobLinkDialog.tsx` | Adds, changes or removes the link to the job posting |
 | `StaleWarning.tsx` | The warning on an open application whose status hasn't changed for the reminder period |
 | `BoardSettingsDialog.tsx` | Which optional columns show, and the reminder period |
+| `useBoardSettings.ts` | Loads and saves the board settings through the API (the account when signed in, this browser for guests) |
+| `useMovedRows.ts`, `MovedNote.tsx` | Keeps a row whose status left the open status tab, greyed out with "Moved to …", until the filter changes |
 | `TableStates.tsx` | Loading, error, empty and no-results states |
 | `Toolbar.tsx` | Search, status filter and the board settings button |
 | `useApplications.ts` | The store: loading, saving and pending edits |

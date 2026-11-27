@@ -31,6 +31,7 @@ export function StackedApplications({
   panelId,
   labelledBy,
   board,
+  moved,
 }: ApplicationsListProps) {
   const fields = visibleFields(board.hidden, STACKED_ORDER)
   const controls = useRowControls(store, panelId, onNotice, { order: fields, staleDays: board.staleDays })
@@ -52,7 +53,7 @@ export function StackedApplications({
     body = (
       <ul className={styles.list}>
         {rows.map((app) => (
-          <StackedRow key={app.id} {...controls.rowProps(app)}>
+          <StackedRow key={app.id} {...controls.rowProps(app)} movedTo={moved.get(app.id)}>
             <RowHistory app={app} controls={controls} layout="block" onSave={(steps, attempt) => store.saveHistory(app.id, steps, attempt)} />
           </StackedRow>
         ))}

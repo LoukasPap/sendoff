@@ -48,6 +48,28 @@
   outline: none;
 }
 
+/* The clear button below replaces the browser's own. */
+.searchInput::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+}
+
+.clear:hover {
+  background: var(--hover);
+}
+
 .searchInput::placeholder {
   color: var(--muted);
 }

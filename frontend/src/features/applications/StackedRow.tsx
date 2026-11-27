@@ -5,6 +5,8 @@ import type { FieldKey } from '../../domain/types'
 import { StatusHistoryTrigger } from '../status-history/StatusHistoryTrigger'
 import type { ApplicationRowProps } from './ApplicationRow'
 import { EditableCell } from './EditableCell'
+import { MovedNote } from './MovedNote'
+import movedStyles from './MovedNote.module.css'
 import { RowActions } from './RowActions'
 import { StaleWarning } from './StaleWarning'
 import styles from './StackedApplications.module.css'
@@ -38,6 +40,7 @@ export function StackedRow({
   onOpenMenu,
   onCloseMenu,
   onSelectAction,
+  movedTo,
   children,
 }: StackedRowProps) {
   const cell = (field: Exclude<FieldKey, 'status'>, className: string) => (
@@ -60,7 +63,12 @@ export function StackedRow({
   const shows = (field: FieldKey) => fields.includes(field)
 
   return (
-    <li className={`${styles.row}${busy ? styles.busy : ''}`} aria-label={describe(app)} aria-busy={busy || undefined}>
+    <li
+      className={`${styles.row} ${busy ? styles.busy : ''} ${movedTo ? movedStyles.moved : ''}`}
+      aria-label={describe(app)}
+      aria-busy={busy || undefined}
+      inert={movedTo !== undefined}
+    >
       <div className={styles.summary}>
         <div className={styles.identity}>
           {cell('role', styles.roleField)}
@@ -108,7 +116,7 @@ export function StackedRow({
         </div>
       )}
       {shows('notes') && cell('notes', styles.notesField)}
-      {children}
+      {movedTo ? <MovedNote status={movedTo} /> : children}
     </li>
   )
 }

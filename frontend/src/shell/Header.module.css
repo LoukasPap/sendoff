@@ -68,29 +68,49 @@
   font-size: 12px;
 }
 
+/* One button: the knob slides under the icon of the current theme. */
 .switch {
+  position: relative;
   display: flex;
-  gap: 8px;
-}
-
-.option {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
+  flex: none;
+  gap: 4px;
+  padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 100px;
   background: var(--surface);
 }
 
-.option:hover {
+.switch:hover {
   background: var(--hover);
 }
 
-.active,
-.active:hover {
-  border-color: var(--primary);
+.knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 32px;
+  height: 32px;
+  border-radius: 100px;
   background: var(--primary);
+  transition: transform 0.18s ease;
+}
+
+.dark .knob {
+  transform: translateX(36px);
+}
+
+.option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knob {
+    transition: none;
+  }
 }
 
 .profile {
