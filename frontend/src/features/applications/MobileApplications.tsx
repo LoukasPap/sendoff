@@ -11,6 +11,8 @@ import { ApplicationDetailsDrawer } from './ApplicationDetailsDrawer'
 import { ApplicationFormDrawer } from './ApplicationFormDrawer'
 import type { ApplicationsListProps } from './ApplicationsTable'
 import styles from './MobileApplications.module.css'
+import { MovedNote } from './MovedNote'
+import movedStyles from './MovedNote.module.css'
 import { StaleMark } from './StaleWarning'
 import { EmptyState, LoadError, LoadingBlock, NoResults } from './TableStates'
 
@@ -39,6 +41,7 @@ export function MobileApplications({
   panelId,
   labelledBy,
   board,
+  moved,
 }: ApplicationsListProps) {
   const announce = useAnnounce()
   const today = todayISO()
@@ -111,11 +114,13 @@ export function MobileApplications({
         <tbody>
           {rows.map((app) => {
             const stale = staleOf(app)
+            const movedTo = moved.get(app.id)
             return (
               <tr
                 key={app.id}
-                className={`${rowBusy[app.id] ? styles.busy : ''} ${viewing?.id === app.id ? styles.current : ''}`}
+                className={`${rowBusy[app.id] ? styles.busy : ''} ${viewing?.id === app.id ? styles.current : ''} ${movedTo ? movedStyles.moved : ''}`}
                 aria-busy={rowBusy[app.id] ? true : undefined}
+                inert={movedTo !== undefined}
               >
                 <th scope="row" className={styles.role}>
                   {app.role}
@@ -139,6 +144,7 @@ export function MobileApplications({
                   >
                     <Icon name="eye" />
                   </button>
+                  {movedTo && <MovedNote status={movedTo} />}
                 </td>
               </tr>
             )

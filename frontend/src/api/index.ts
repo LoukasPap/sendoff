@@ -18,4 +18,6 @@ export const api: Api = {
   update: (...args) => current().update(...args),
   archive: (...args) => current().archive(...args),
   remove: (...args) => current().remove(...args),
+  getSettings: (...args) => current().getSettings(...args),
+  saveSettings: (...args) => current().saveSettings(...args),
 }

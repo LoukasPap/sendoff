@@ -1,3 +1,4 @@
+import type { BoardSettings } from '../domain/boardSettings'
 import type { Application, ApplicationDraft } from '../domain/types'
 
 export class ApiError extends Error {
@@ -20,4 +21,7 @@ export interface Api {
   update(id: string, patch: Partial<ApplicationDraft>, attempt?: number): Promise<Application>
   archive(id: string, attempt?: number): Promise<Application>
   remove(id: string, attempt?: number): Promise<void>
+  /** The defaults when nothing was saved yet. */
+  getSettings(): Promise<BoardSettings>
+  saveSettings(settings: BoardSettings, attempt?: number): Promise<BoardSettings>
 }

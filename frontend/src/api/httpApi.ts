@@ -1,5 +1,6 @@
 // Talks to the real backend (see backend/). Selected by `VITE_API_URL` in `./index.ts`.
 
+import { parseBoardSettings } from '../domain/boardSettings'
 import { toWireHistory, withDerived } from '../domain/statusHistory'
 import type { Application } from '../domain/types'
 import { getAccessToken } from './auth'
@@ -27,7 +28,9 @@ async function request(method: string, path: string, body?: unknown): Promise<un
 
   if (!response.ok) {
     throw new ApiError(
-      response.status === 404 ? 'This application no longer exists.' : 'The server rejected the request.',
+      response.status === 404 && path.startsWith('/applications/')
+        ? 'This application no longer exists.'
+        : 'The server rejected the request.',
       response.status,
     )
   }
@@ -86,5 +89,13 @@ export const httpApi: Api = {
 
   async remove(id) {
     await request('DELETE', `/applications/${id}`)
+  },
+
+  async getSettings() {
+    return parseBoardSettings(await request('GET', '/settings'))
+  },
+
+  async saveSettings(settings) {
+    return parseBoardSettings(await request('PUT', '/settings', settings))
   },
 }

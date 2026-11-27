@@ -1,7 +1,7 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { tabId } from '../../lib/ids'
 import { STATUS_FILTERS, type StatusFilter } from '../../domain/types'
-import type { BoardSettings } from '../../state/boardSettings'
+import type { BoardSettings } from '../../domain/boardSettings'
 import { Icon } from '../../ui/Icon'
 import { BoardSettingsDialog } from './BoardSettingsDialog'
 import styles from './Toolbar.module.css'
@@ -16,11 +16,12 @@ interface ToolbarProps {
   saving: boolean
   panelId: string
   board: BoardSettings
-  onBoardChange: (next: BoardSettings) => void
+  onBoardSave: (next: BoardSettings, attempt: number) => Promise<void>
 }
 
-export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, saving, panelId, board, onBoardChange }: ToolbarProps) {
+export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, saving, panelId, board, onBoardSave }: ToolbarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = STATUS_FILTERS.indexOf(status)
@@ -38,18 +39,33 @@ export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, 
   return (
     <div className={styles.toolbar}>
       <div className={styles.left}>
-        <label className={styles.search}>
-          <span className="sr-only">Search applications by role or company</span>
+        <div className={styles.search}>
           <Icon name="search" />
           <input
+            ref={searchRef}
             type="search"
             className={styles.searchInput}
             placeholder="Search role or company"
+            aria-label="Search applications by role or company"
             value={query}
             autoComplete="off"
             onChange={(event) => onQueryChange(event.target.value)}
           />
-        </label>
+          {query && (
+            <button
+              type="button"
+              className={styles.clear}
+              aria-label="Clear search"
+              title="Clear search"
+              onClick={() => {
+                onQueryChange('')
+                searchRef.current?.focus()
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          )}
+        </div>
 
         <div className={styles.tabs} role="tablist" aria-label="Filter by status" onKeyDown={handleTabKeyDown}>
           {STATUS_FILTERS.map((filter) => {
@@ -102,7 +118,7 @@ export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, 
       {settingsOpen && (
         <BoardSettingsDialog
           settings={board}
-          onChange={onBoardChange}
+          onSave={onBoardSave}
           onClose={() => {
             setSettingsOpen(false)
             document.querySelector<HTMLElement>('[data-board-settings]')?.focus()

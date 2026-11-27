@@ -2,11 +2,13 @@
 // Same contract as httpApi, so the UI does not know which one it is talking to.
 
 import { monotonicFactory } from 'ulid'
+import { parseBoardSettings } from '../domain/boardSettings'
 import { assignIds, dropRetired, historyProblem, legacyHistory, withDerived } from '../domain/statusHistory'
 import type { Application, ApplicationDraft, Status } from '../domain/types'
 import { ApiError, type Api } from './types'
 
 const STORAGE_KEY = 'sendoff.applications'
+const SETTINGS_KEY = 'sendoff.board'
 
 // ULIDs sort by creation time, like the ids the backend creates, so an imported
 // application keeps its place in the table. Monotonic keeps two ids made in the
@@ -107,5 +109,23 @@ export const localApi: Api = {
     const applications = read()
     if (!applications.some((a) => a.id === id)) throw new ApiError('This application no longer exists.', 404)
     write(applications.filter((a) => a.id !== id))
+  },
+
+  async getSettings() {
+    try {
+      return parseBoardSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}'))
+    } catch {
+      return parseBoardSettings({})
+    }
+  },
+
+  async saveSettings(settings) {
+    const saved = parseBoardSettings(settings)
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved))
+    } catch {
+      throw new ApiError('Saving to this browser failed. Storage may be full or blocked.')
+    }
+    return saved
   },
 }

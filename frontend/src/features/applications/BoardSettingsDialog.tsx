@@ -1,59 +1,95 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import { isSignedIn } from '../../api/session'
+import { STALE_DAYS_MAX, STALE_DAYS_MIN, isStaleDays, type BoardSettings } from '../../domain/boardSettings'
 import { FIELD_LABELS, HIDEABLE_FIELDS } from '../../domain/types'
-import { STALE_DAYS_MAX, STALE_DAYS_MIN, isStaleDays, type BoardSettings } from '../../state/boardSettings'
+import { Icon } from '../../ui/Icon'
 import { Modal } from '../../ui/Modal'
 import styles from './BoardSettingsDialog.module.css'
 
 interface BoardSettingsDialogProps {
   settings: BoardSettings
-  /** Every change applies at once; there is nothing to save. */
-  onChange: (next: BoardSettings) => void
+  /** Saves the changes. Rejects when saving fails; the dialog then stays open with a retry. */
+  onSave: (next: BoardSettings, attempt: number) => Promise<void>
   onClose: () => void
 }
 
-/** Which optional columns show, and after how many quiet days an application gets a warning. */
-export function BoardSettingsDialog({ settings, onChange, onClose }: BoardSettingsDialogProps) {
+/**
+ * Which optional columns show, and after how many quiet days an application gets a warning.
+ * Changes apply when saved with Done; Close drops them.
+ */
+export function BoardSettingsDialog({ settings, onSave, onClose }: BoardSettingsDialogProps) {
   const daysId = useId()
   const daysHintId = useId()
-  // What is typed, which may be briefly invalid (an empty field); only valid numbers apply.
+  const [hidden, setHidden] = useState(settings.hidden)
+  // What is typed, which may be briefly invalid (an empty field).
   const [days, setDays] = useState(String(settings.staleDays))
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const attempt = useRef(0)
   const daysValid = isStaleDays(Number(days)) && days.trim() !== ''
+
+  async function save() {
+    if (saving) return
+    if (!daysValid) {
+      document.getElementById(daysId)?.focus()
+      return
+    }
+    const next: BoardSettings = { hidden, staleDays: Number(days) }
+    if (next.staleDays === settings.staleDays && sameFields(next.hidden, settings.hidden)) {
+      onClose()
+      return
+    }
+    attempt.current += 1
+    setSaving(true)
+    setFailed(false)
+    try {
+      await onSave(next, attempt.current)
+      onClose()
+    } catch {
+      setSaving(false)
+      setFailed(true)
+    }
+  }
 
   return (
     <Modal
       title="Board settings"
-      description="Saved in this browser."
+      description={isSignedIn() ? 'Saved to your account.' : 'Saved in this browser.'}
       width={380}
       onClose={onClose}
       footer={
-        <button type="button" className="btn btn-primary" onClick={onClose}>
-          Done
-        </button>
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            Close
+          </button>
+          <button type="button" className="btn btn-primary" onClick={save} aria-disabled={saving || undefined}>
+            {saving ? 'Saving…' : failed ? 'Retry' : 'Done'}
+          </button>
+        </>
       }
     >
       <div className={styles.body}>
         <fieldset className={styles.group}>
           <legend className={styles.legend}>Columns</legend>
           {HIDEABLE_FIELDS.map((field) => {
-            const shown = !settings.hidden.includes(field)
+            const shown = !hidden.includes(field)
             return (
-              <label key={field} className={styles.toggle}>
-                <input
-                  type="checkbox"
-                  className={styles.checkbox}
-                  checked={shown}
-                  onChange={() =>
-                    onChange({
-                      ...settings,
-                      hidden: shown ? [...settings.hidden, field] : settings.hidden.filter((hidden) => hidden !== field),
-                    })
-                  }
-                />
-                {FIELD_LABELS[field]}
-              </label>
+              <div key={field} className={`${styles.column} ${shown ? '' : styles.off}`}>
+                <span>{FIELD_LABELS[field]}</span>
+                <button
+                  type="button"
+                  className={styles.eye}
+                  aria-pressed={shown}
+                  aria-label={`Show ${FIELD_LABELS[field]}`}
+                  title={shown ? `Hide ${FIELD_LABELS[field]}` : `Show ${FIELD_LABELS[field]}`}
+                  onClick={() => setHidden(shown ? [...hidden, field] : hidden.filter((other) => other !== field))}
+                >
+                  <Icon name={shown ? 'eye-on' : 'eye-off'} />
+                </button>
+              </div>
             )
           })}
-          <p className={styles.hint}>Role, company, salary and status always show. Phones show role and company only.</p>
+          <p className={styles.hint}>Role, company, salary and status always show. Mobiles show role and company only.</p>
         </fieldset>
 
         <div className={styles.group}>
@@ -61,7 +97,7 @@ export function BoardSettingsDialog({ settings, onChange, onClose }: BoardSettin
             Status reminder
           </label>
           <div className={styles.daysRow}>
-            <span>Warn after</span>
+            <span>Warn me after</span>
             <input
               id={daysId}
               type="number"
@@ -73,13 +109,10 @@ export function BoardSettingsDialog({ settings, onChange, onClose }: BoardSettin
               value={days}
               aria-describedby={daysHintId}
               aria-invalid={daysValid ? undefined : true}
-              onChange={(event) => {
-                const text = event.target.value
-                setDays(text)
-                const value = Number(text)
-                if (text.trim() !== '' && isStaleDays(value)) onChange({ ...settings, staleDays: value })
+              onChange={(event) => setDays(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') save()
               }}
-              onBlur={() => setDays(String(settings.staleDays))}
             />
             <span>days</span>
           </div>
@@ -89,7 +122,15 @@ export function BoardSettingsDialog({ settings, onChange, onClose }: BoardSettin
               : `Enter a whole number from ${STALE_DAYS_MIN} to ${STALE_DAYS_MAX}.`}
           </p>
         </div>
+
+        {failed && (
+          <p className={`${styles.hint} ${styles.error}`} role="alert">
+            Couldn’t save the settings. Check your connection and try again.
+          </p>
+        )}
       </div>
     </Modal>
   )
 }
+
+const sameFields = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((field) => b.includes(field))

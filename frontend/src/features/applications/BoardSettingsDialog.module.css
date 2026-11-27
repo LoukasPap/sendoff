@@ -22,19 +22,32 @@
   font-weight: 600;
 }
 
-.toggle {
+.column {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   font-size: 14px;
-  cursor: pointer;
 }
 
-.checkbox {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--primary-text);
+.off {
+  color: var(--muted);
+}
+
+.eye {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.eye:hover {
+  background: var(--hover);
 }
 
 .daysRow {

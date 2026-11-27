@@ -1,9 +1,11 @@
 import { cellKey } from '../../lib/focus'
 import { describe } from '../../lib/format'
-import type { Application, FieldKey, FieldValue } from '../../domain/types'
+import type { Application, FieldKey, FieldValue, Status } from '../../domain/types'
 import { StatusHistoryTrigger } from '../status-history/StatusHistoryTrigger'
 import styles from './ApplicationsTable.module.css'
 import { EditableCell, type CommitVia } from './EditableCell'
+import { MovedNote } from './MovedNote'
+import movedStyles from './MovedNote.module.css'
 import { RowActions, type RowMenuAction } from './RowActions'
 import { StaleWarning } from './StaleWarning'
 import type { PendingEdit } from './useApplications'
@@ -31,6 +33,8 @@ export interface ApplicationRowProps {
   onOpenMenu: () => void
   onCloseMenu: () => void
   onSelectAction: (action: RowMenuAction) => void
+  /** Set when the status changed away from the status tab: the row greys out under a note. */
+  movedTo?: Status
 }
 
 /** One application: its editable cells, the status cell that opens the history, and its menu. */
@@ -53,9 +57,14 @@ export function ApplicationRow({
   onOpenMenu,
   onCloseMenu,
   onSelectAction,
+  movedTo,
 }: ApplicationRowProps) {
   return (
-    <tr className={`${styles.row} ${busy ? styles.busy : ''}`} aria-busy={busy || undefined}>
+    <tr
+      className={`${styles.row} ${busy ? styles.busy : ''} ${movedTo ? movedStyles.moved : ''}`}
+      aria-busy={busy || undefined}
+      inert={movedTo !== undefined}
+    >
       {fields.map((field) =>
         field === 'status' ? (
           <td key={field} className={styles.statusCell}>
@@ -106,6 +115,7 @@ export function ApplicationRow({
             onSelect={onSelectAction}
           />
         </div>
+        {movedTo && <MovedNote status={movedTo} />}
       </td>
     </tr>
   )
