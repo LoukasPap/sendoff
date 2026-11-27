@@ -85,3 +85,36 @@
 .stacked.failed {
   box-shadow: 0 0 0 1px var(--danger);
 }
+
+/* The job posting link at the end of the Role cell. */
+.withLink {
+  padding-right: 44px;
+}
+
+.link {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  opacity: 0.6;
+  transform: translateY(-50%);
+}
+
+.link:hover,
+.link:focus-visible {
+  background: var(--primary-tint);
+  opacity: 1;
+}
+
+.stacked .withLink {
+  padding-right: 32px;
+}
+
+.stacked .link {
+  right: 0;
+}

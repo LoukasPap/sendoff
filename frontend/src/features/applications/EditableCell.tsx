@@ -8,6 +8,7 @@ import styles from './EditableCell.module.css'
 import { InlineEditor, type EditorExit } from './InlineEditor'
 import { NotesEditor } from './NotesEditor'
 import { SaveFeedback } from './SaveFeedback'
+import { Icon } from '../../ui/Icon'
 
 export type CommitVia = EditorExit | 'select' | 'save'
 
@@ -29,6 +30,8 @@ interface EditableCellProps {
   variant?: 'table' | 'stacked'
   /** Extra class for the wrapper, e.g. the tablet row's per-field typography. */
   className?: string
+  /** The job posting: a link to it shows at the end of the cell. */
+  link?: string
 }
 
 export function EditableCell({
@@ -44,6 +47,7 @@ export function EditableCell({
   onOpenHistory,
   variant = 'table',
   className = '',
+  link,
 }: EditableCellProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const label = FIELD_LABELS[field]
@@ -73,7 +77,7 @@ export function EditableCell({
         <button
           ref={setAnchor}
           type="button"
-          className={styles.cell}
+          className={`${styles.cell} ${link ? styles.withLink : ''}`}
           aria-label={`${label}: ${text}. ${target}. ${field === 'dateApplied' ? 'Changed in the status history' : 'Edit'}`}
           aria-haspopup={field === 'dateApplied' ? 'dialog' : undefined}
           aria-expanded={field === 'dateApplied' ? editing : undefined}
@@ -101,6 +105,11 @@ export function EditableCell({
         )}
         {editing && field === 'dateApplied' && anchor && (
           <DateAppliedNote anchor={anchor} onOpenHistory={onOpenHistory} onClose={onCancel} />
+        )}
+        {link && (
+          <a className={styles.link} href={link} target="_blank" rel="noopener noreferrer" aria-label={`Job posting for ${target} (opens in a new tab)`} title="Open job posting">
+            <Icon name="external" />
+          </a>
         )}
       </>
     )

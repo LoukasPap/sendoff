@@ -3,9 +3,9 @@ import { formatDate, todayISO } from '../../lib/dates'
 import { focusWhenReady } from '../../lib/focus'
 import { describe, pluralise, sameValue, toInputValue } from '../../lib/format'
 import { NEW_APPLICATION_OPTIONS } from '../../domain/statusHistory'
-import { validateDraft, type DraftInput } from '../../domain/validation'
+import { validateDraft, type DraftInput, type DraftKey } from '../../domain/validation'
 import { useAnnounce } from '../../state/announcer'
-import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type FieldKey, type StatusStep } from '../../domain/types'
+import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type StatusStep } from '../../domain/types'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { DatePickerModal } from '../../ui/DatePickerModal'
 import { Icon } from '../../ui/Icon'
@@ -14,9 +14,9 @@ import styles from './ApplicationForm.module.css'
 import { FormTextField, type TextField } from './FormTextField'
 
 /** The text fields an edit can change. Status and date applied come from the status history. */
-const EDITABLE: TextField[] = ['role', 'company', 'salary', 'foundAt', 'notes']
+const EDITABLE: TextField[] = ['role', 'company', 'salary', 'foundAt', 'notes', 'url']
 
-const draftSelector = (field: FieldKey) => `[data-draft="${field}"]`
+const draftSelector = (field: DraftKey) => `[data-draft="${field}"]`
 
 export interface FormParts {
   /** The form itself: every field plus the saving / error line. */
@@ -51,7 +51,7 @@ interface ApplicationFormProps {
 
 function toInput(app: Application | undefined): DraftInput {
   if (!app) {
-    return { role: '', company: '', salary: '', status: 'Applied', foundAt: '', notes: '', dateApplied: todayISO() }
+    return { role: '', company: '', salary: '', status: 'Applied', foundAt: '', notes: '', dateApplied: todayISO(), url: '' }
   }
   // An edit never sends the status history, so status and date only need to pass validation.
   return {
@@ -62,6 +62,7 @@ function toInput(app: Application | undefined): DraftInput {
     foundAt: app.foundAt,
     notes: app.notes,
     dateApplied: app.dateApplied ?? '',
+    url: app.url ?? '',
   }
 }
 
@@ -76,8 +77,8 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
   const formId = useId()
   const [initial] = useState(() => toInput(app))
   const [input, setInput] = useState<DraftInput>(initial)
-  const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({})
-  const [saving, setSaving] = useState<FieldKey[] | null>(null)
+  const [errors, setErrors] = useState<Partial<Record<DraftKey, string>>>({})
+  const [saving, setSaving] = useState<DraftKey[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [statusOpen, setStatusOpen] = useState(false)
   const [dateOpen, setDateOpen] = useState(false)
@@ -86,8 +87,8 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
   const editing = Boolean(app)
   const submitting = saving !== null
 
-  const changed = (field: FieldKey) => input[field] !== initial[field]
-  const dirty = FIELDS.some(changed) || Boolean(history?.dirty)
+  const changed = (field: DraftKey) => input[field] !== initial[field]
+  const dirty = FIELDS.some(changed) || changed('url') || Boolean(history?.dirty)
 
   function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
     setInput((prev) => ({ ...prev, [field]: value }))
@@ -123,7 +124,7 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
       return
     }
 
-    let fields: FieldKey[] = [...FIELDS]
+    let fields: DraftKey[] = [...FIELDS, 'url']
     let patch: Partial<ApplicationDraft> = draft
     if (app) {
       fields = EDITABLE.filter((field) => !sameValue(draft[field], app[field]))
@@ -174,7 +175,7 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
   const savingLine =
     saving && app
       ? saving.length === 1
-        ? `Saving ${FIELD_LABELS[saving[0]].toLowerCase()} for ${describe(app)}…`
+        ? `Saving ${saving[0] === 'url' ? 'job link' : FIELD_LABELS[saving[0]].toLowerCase()} for ${describe(app)}…`
         : `Saving ${pluralise(saving.length, 'change')} for ${describe(app)}…`
       : null
 
@@ -220,6 +221,7 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
         </div>
       )}
       {textField('notes')}
+      {textField('url')}
       {history && (
         <div className={styles.history} inert={submitting || undefined}>
           {history.editor}

@@ -46,6 +46,7 @@ function toApplication(raw: any): Application {
     salary: raw.salary,
     foundAt: raw.foundAt,
     notes: raw.notes,
+    url: raw.url,
     statusHistory: raw.statusHistory,
     archived: raw.archived,
   })

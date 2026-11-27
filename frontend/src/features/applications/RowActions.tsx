@@ -1,13 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon } from '../../ui/Icon'
+import { Icon, type IconName } from '../../ui/Icon'
 import styles from './RowActions.module.css'
 
-export type RowMenuAction = 'archive' | 'delete'
+export type RowMenuAction = 'link' | 'archive' | 'delete'
 
 interface RowActionsProps {
   /** Names the record in labels, e.g. "Product Designer at Notion". */
   label: string
+  /** The job posting. When set, the menu starts with a link that opens it. */
+  url?: string
   open: boolean
   busy: boolean
   /** Hook for programmatic focus, e.g. after the menu's action is cancelled. */
@@ -17,10 +19,20 @@ interface RowActionsProps {
   onSelect: (action: RowMenuAction) => void
 }
 
-const ITEMS: { action: RowMenuAction; label: string; icon: 'archive' | 'trash' }[] = [
-  { action: 'archive', label: 'Archive', icon: 'archive' },
-  { action: 'delete', label: 'Delete', icon: 'trash' },
-]
+interface MenuItem {
+  action: RowMenuAction | 'open'
+  label: string
+  icon: IconName
+}
+
+function menuItems(url: string | undefined): MenuItem[] {
+  return [
+    ...(url ? [{ action: 'open' as const, label: 'Open job posting', icon: 'external' as const }] : []),
+    { action: 'link', label: url ? 'Edit job link' : 'Add job link', icon: 'link' },
+    { action: 'archive', label: 'Archive', icon: 'archive' },
+    { action: 'delete', label: 'Delete', icon: 'trash' },
+  ]
+}
 
 const MENU_WIDTH = 180
 const MENU_HEIGHT = 88
@@ -36,7 +48,7 @@ function place(anchor: HTMLElement, width: number, height: number) {
 }
 
 /** The ⋮ button at the end of a saved row and the menu it opens. */
-export function RowActions({ label, open, busy, dataAttr, onOpen, onClose, onSelect }: RowActionsProps) {
+export function RowActions({ label, url, open, busy, dataAttr, onOpen, onClose, onSelect }: RowActionsProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const menuId = useId()
 
@@ -67,6 +79,7 @@ export function RowActions({ label, open, busy, dataAttr, onOpen, onClose, onSel
             id={menuId}
             anchor={anchor}
             label={`${label} actions`}
+            url={url}
             onSelect={(action) => {
               onClose()
               onSelect(action)
@@ -86,13 +99,15 @@ interface MenuProps {
   id: string
   anchor: HTMLElement
   label: string
+  url?: string
   onSelect: (action: RowMenuAction) => void
   onClose: (restoreFocus: boolean) => void
 }
 
-function Menu({ id, anchor, label, onSelect, onClose }: MenuProps) {
+function Menu({ id, anchor, label, url, onSelect, onClose }: MenuProps) {
   const menuRef = useRef<HTMLDivElement>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const itemRefs = useRef<(HTMLElement | null)[]>([])
+  const items = menuItems(url)
   const [position, setPosition] = useState(() => place(anchor, MENU_WIDTH, MENU_HEIGHT))
 
   useLayoutEffect(() => {
@@ -125,7 +140,7 @@ function Menu({ id, anchor, label, onSelect, onClose }: MenuProps) {
   }, [anchor, onClose])
 
   function move(to: number) {
-    itemRefs.current[(to + ITEMS.length) % ITEMS.length]?.focus()
+    itemRefs.current[(to + items.length) % items.length]?.focus()
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -145,7 +160,7 @@ function Menu({ id, anchor, label, onSelect, onClose }: MenuProps) {
         break
       case 'End':
         event.preventDefault()
-        move(ITEMS.length - 1)
+        move(items.length - 1)
         break
       case 'Escape':
         event.preventDefault()
@@ -168,21 +183,46 @@ function Menu({ id, anchor, label, onSelect, onClose }: MenuProps) {
       aria-label={label}
       onKeyDown={handleKeyDown}
     >
-      {ITEMS.map((item, index) => (
-        <button
-          key={item.action}
-          ref={(node) => {
-            itemRefs.current[index] = node
-          }}
-          type="button"
-          role="menuitem"
-          className={`${styles.item} ${item.action === 'delete' ? styles.destructive : ''}`}
-          onClick={() => onSelect(item.action)}
-        >
-          <Icon name={item.icon} />
-          {item.label}
-        </button>
-      ))}
+      {items.map((item, index) => {
+        const ref = (node: HTMLElement | null) => {
+          itemRefs.current[index] = node
+        }
+        const content = (
+          <>
+            <Icon name={item.icon} />
+            {item.label}
+          </>
+        )
+        const { action } = item
+        return action === 'open' ? (
+          // A real link, so it opens in a new tab and can be copied. The menu closes after the
+          // click: a link removed while its click is handled doesn't navigate.
+          <a
+            key={action}
+            ref={ref}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            role="menuitem"
+            className={styles.item}
+            onClick={() => window.setTimeout(() => onClose(false))}
+          >
+            {content}
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        ) : (
+          <button
+            key={action}
+            ref={ref}
+            type="button"
+            role="menuitem"
+            className={`${styles.item} ${action === 'delete' ? styles.destructive : ''}`}
+            onClick={() => onSelect(action)}
+          >
+            {content}
+          </button>
+        )
+      })}
     </div>
   )
 }

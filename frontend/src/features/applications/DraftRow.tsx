@@ -3,7 +3,7 @@ import { formatDate, todayISO } from '../../lib/dates'
 import { focusWhenReady } from '../../lib/focus'
 import { pluralise } from '../../lib/format'
 import { NEW_APPLICATION_OPTIONS } from '../../domain/statusHistory'
-import { validateDraft, type DraftInput } from '../../domain/validation'
+import { validateDraft, type DraftInput, type DraftKey } from '../../domain/validation'
 import { useAnnounce } from '../../state/announcer'
 import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type FieldKey } from '../../domain/types'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
@@ -16,6 +16,8 @@ interface DraftRowProps {
   onCreate: (draft: ApplicationDraft, attempt: number) => Promise<Application>
   onCreated: (created: Application) => void
   onCancel: () => void
+  /** The columns shown, in order. A hidden one keeps its empty value (the date applied: today). */
+  fields: readonly FieldKey[]
 }
 
 type TextField = Exclude<FieldKey, 'status' | 'dateApplied'>
@@ -28,10 +30,10 @@ const PLACEHOLDERS: Record<TextField, string> = {
   notes: 'Notes',
 }
 
-const draftSelector = (field: FieldKey) => `[data-draft="${field}"]`
+const draftSelector = (field: DraftKey) => `[data-draft="${field}"]`
 
 /** The in-table row used to add an application. Stays editable until it is added or discarded. */
-export function DraftRow({ onCreate, onCreated, onCancel }: DraftRowProps) {
+export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProps) {
   const announce = useAnnounce()
   const [initial] = useState<DraftInput>(() => ({
     role: '',
@@ -41,9 +43,10 @@ export function DraftRow({ onCreate, onCreated, onCancel }: DraftRowProps) {
     foundAt: '',
     notes: '',
     dateApplied: todayISO(),
+    url: '',
   }))
   const [input, setInput] = useState<DraftInput>(initial)
-  const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<DraftKey, string>>>({})
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [statusOpen, setStatusOpen] = useState(false)
@@ -109,7 +112,7 @@ export function DraftRow({ onCreate, onCreated, onCancel }: DraftRowProps) {
   return (
     <>
       <tr className={styles.row} onKeyDown={handleKeyDown} aria-label="New application">
-        {(['role', 'company', 'salary', 'status', 'foundAt', 'notes', 'dateApplied'] as const).map((field, index) => (
+        {fields.map((field, index) => (
           <td key={field} className={`${styles.cell} ${index === 0 ? styles.first : ''}`}>
             {field === 'status' ? (
               <StatusSelect
@@ -151,7 +154,7 @@ export function DraftRow({ onCreate, onCreated, onCancel }: DraftRowProps) {
         <td className={styles.cell} aria-hidden="true" />
       </tr>
       <tr className={styles.actionsRow}>
-        <td colSpan={8} className={`${styles.actions} ${styles.first}`}>
+        <td colSpan={fields.length + 1} className={`${styles.actions} ${styles.first}`}>
           <div className={styles.actionsInner}>
             {failure ? (
               <p className={styles.failure} role="alert">

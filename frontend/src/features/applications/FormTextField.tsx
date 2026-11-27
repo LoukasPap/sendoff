@@ -1,11 +1,12 @@
 import { FIELD_LABELS, type FieldKey } from '../../domain/types'
 import styles from './ApplicationForm.module.css'
 
-export type TextField = Exclude<FieldKey, 'status' | 'dateApplied'>
+export type TextField = Exclude<FieldKey, 'status' | 'dateApplied'> | 'url'
 
 const LABELS: Record<TextField, string> = {
   ...FIELD_LABELS,
   salary: 'Salary · EUR / year',
+  url: 'Job link',
 }
 
 const PLACEHOLDERS: Record<TextField, string> = {
@@ -14,9 +15,10 @@ const PLACEHOLDERS: Record<TextField, string> = {
   salary: 'Yearly salary in €',
   foundAt: 'Where you found it',
   notes: 'Anything worth remembering',
+  url: 'https://',
 }
 
-const REQUIRED: readonly FieldKey[] = ['role', 'company']
+const REQUIRED: readonly TextField[] = ['role', 'company']
 
 interface FormTextFieldProps {
   field: TextField
@@ -58,8 +60,8 @@ export function FormTextField({ field, id, value, error, showRequired, edited, r
       ) : (
         <input
           {...common}
-          type="text"
-          inputMode={field === 'salary' ? 'decimal' : 'text'}
+          type={field === 'url' ? 'url' : 'text'}
+          inputMode={field === 'salary' ? 'decimal' : field === 'url' ? 'url' : 'text'}
           autoComplete="off"
           onChange={(event) => onChange(event.target.value)}
         />

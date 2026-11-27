@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { todayISO } from '../../lib/dates'
 import { focusWhenReady, viewSelector } from '../../lib/focus'
 import { describe, pluralise } from '../../lib/format'
 import { useAnnounce } from '../../state/announcer'
+import { staleFor } from '../../domain/statusHistory'
 import type { Application } from '../../domain/types'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { Icon } from '../../ui/Icon'
@@ -9,6 +11,7 @@ import { ApplicationDetailsDrawer } from './ApplicationDetailsDrawer'
 import { ApplicationFormDrawer } from './ApplicationFormDrawer'
 import type { ApplicationsListProps } from './ApplicationsTable'
 import styles from './MobileApplications.module.css'
+import { StaleMark } from './StaleWarning'
 import { EmptyState, LoadError, LoadingBlock, NoResults } from './TableStates'
 
 interface Viewing {
@@ -35,8 +38,11 @@ export function MobileApplications({
   onNotice,
   panelId,
   labelledBy,
+  board,
 }: ApplicationsListProps) {
   const announce = useAnnounce()
+  const today = todayISO()
+  const staleOf = (app: Application) => staleFor(app.statusHistory, board.staleDays, today)
   const [viewing, setViewing] = useState<Viewing | null>(null)
   // The details drawer can shrink to a preview; opening any record brings it back to full size.
   const [peeked, setPeeked] = useState(false)
@@ -103,31 +109,40 @@ export function MobileApplications({
           <col className={styles.actionCol} />
         </colgroup>
         <tbody>
-          {rows.map((app) => (
-            <tr
-              key={app.id}
-              className={`${rowBusy[app.id] ? styles.busy : ''} ${viewing?.id === app.id ? styles.current : ''}`}
-              aria-busy={rowBusy[app.id] ? true : undefined}
-            >
-              <th scope="row" className={styles.role}>
-                {app.role}
-              </th>
-              <td className={styles.company}>{app.company}</td>
-              <td className={styles.action}>
-                <button
-                  type="button"
-                  className={styles.view}
-                  aria-label={`View ${describe(app)}`}
-                  aria-haspopup="dialog"
-                  aria-current={viewing?.id === app.id ? true : undefined}
-                  data-view={app.id}
-                  onClick={() => open(app)}
-                >
-                  <Icon name="eye" />
-                </button>
-              </td>
-            </tr>
-          ))}
+          {rows.map((app) => {
+            const stale = staleOf(app)
+            return (
+              <tr
+                key={app.id}
+                className={`${rowBusy[app.id] ? styles.busy : ''} ${viewing?.id === app.id ? styles.current : ''}`}
+                aria-busy={rowBusy[app.id] ? true : undefined}
+              >
+                <th scope="row" className={styles.role}>
+                  {app.role}
+                  {stale !== null && (
+                    <>
+                      {' '}
+                      <StaleMark days={stale} />
+                    </>
+                  )}
+                </th>
+                <td className={styles.company}>{app.company}</td>
+                <td className={styles.action}>
+                  <button
+                    type="button"
+                    className={styles.view}
+                    aria-label={`View ${describe(app)}`}
+                    aria-haspopup="dialog"
+                    aria-current={viewing?.id === app.id ? true : undefined}
+                    data-view={app.id}
+                    onClick={() => open(app)}
+                  >
+                    <Icon name="eye" />
+                  </button>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     )
@@ -180,6 +195,7 @@ export function MobileApplications({
       {current && viewing?.mode === 'view' && (
         <ApplicationDetailsDrawer
           app={current}
+          stale={staleOf(current)}
           busy={rowBusy[current.id]}
           error={actionError}
           onClose={() => close(current)}

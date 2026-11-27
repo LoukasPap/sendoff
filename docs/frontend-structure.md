@@ -10,7 +10,7 @@ Each layer may import from the layers above it in this table, never from the one
 | `lib/` | Small helpers: `dates`, `focus`, `focusTrap`, `format`, `ids` | `domain/` types only |
 | `data/` | Demo and seed data | `domain/`, `lib/` |
 | `api/` | Talking to the backend, plus the local and mock versions of it | `domain/`, `lib/`, `data/` |
-| `state/` | App-wide React state: the screen-reader announcer, the theme, the viewport (desktop, tablet or mobile) | `domain/`, `lib/` |
+| `state/` | App-wide React state: the screen-reader announcer, the theme, the viewport (desktop, tablet or mobile), the board settings (hidden columns, reminder days; kept in this browser) | `domain/`, `lib/` |
 | `ui/` | Generic building blocks with no app knowledge: `Icon`, `Modal`, `BottomDrawer`, `ConfirmDialog`, `DatePickerModal` | `domain/`, `lib/`, `state/` |
 | `shell/` | The page frame around the features: `Header`, `GuestImportDialog` | everything above, not `features/` |
 | `features/<name>/` | One part of the app: its components, hooks and styles | everything above |
@@ -44,9 +44,12 @@ desktop, the stacked list on tablet, the cards and drawers on mobile.
 | `useRowControls.ts`, `RowExtras.tsx` | Shared by desktop and tablet: cell editing, the open history, the row menu, and the history panel and confirm dialogs under the rows |
 | `EditableCell.tsx`, `InlineEditor.tsx`, `NotesEditor.tsx`, `SaveFeedback.tsx`, `DateAppliedNote.tsx` | Editing one cell |
 | `DraftRow.tsx` | Desktop: the row for adding a new application |
-| `RowActions.tsx` | The ⋯ menu on each row |
+| `RowActions.tsx` | The ⋯ menu on each row: open, add or edit the job link, archive, delete |
+| `JobLinkDialog.tsx` | Adds, changes or removes the link to the job posting |
+| `StaleWarning.tsx` | The warning on an open application whose status hasn't changed for the reminder period |
+| `BoardSettingsDialog.tsx` | Which optional columns show, and the reminder period |
 | `TableStates.tsx` | Loading, error, empty and no-results states |
-| `Toolbar.tsx` | Search, status filter and the add button |
+| `Toolbar.tsx` | Search, status filter and the board settings button |
 | `useApplications.ts` | The store: loading, saving and pending edits |
 | `useCellEditing.ts` | Which cell is being edited, and saving or dropping what was typed |
 | `useHistoryView.ts` | Which status history is open or closing, and the discard question |

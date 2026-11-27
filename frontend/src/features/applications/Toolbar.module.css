@@ -94,6 +94,23 @@
   gap: 16px;
 }
 
+.settings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-left: -8px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.settings:hover {
+  background: var(--hover);
+}
+
 .saving {
   display: flex;
   align-items: center;
@@ -131,10 +148,19 @@
   }
 }
 
-/* Mobile (390px design): the tabs scroll sideways if they don't fit; no convention line. */
+/* Mobile (390px design): the tabs scroll sideways if they don't fit; no convention line.
+   The settings button sits next to the search. */
 @media (max-width: 639px) {
   .toolbar {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr auto;
+  }
+
+  .search {
+    grid-column: 1;
+  }
+
+  .tabs {
+    grid-column: 1 / -1;
   }
 
   .search {
@@ -158,6 +184,18 @@
   }
 
   .right {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .saving,
+  .convention {
     display: none;
+  }
+
+  .settings {
+    width: 44px;
+    height: 44px;
+    margin: 0;
   }
 }

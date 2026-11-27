@@ -1,14 +1,19 @@
 import { cellKey } from '../../lib/focus'
 import { describe } from '../../lib/format'
-import { FIELDS, type Application, type FieldKey, type FieldValue } from '../../domain/types'
+import type { Application, FieldKey, FieldValue } from '../../domain/types'
 import { StatusHistoryTrigger } from '../status-history/StatusHistoryTrigger'
 import styles from './ApplicationsTable.module.css'
 import { EditableCell, type CommitVia } from './EditableCell'
 import { RowActions, type RowMenuAction } from './RowActions'
+import { StaleWarning } from './StaleWarning'
 import type { PendingEdit } from './useApplications'
 
 export interface ApplicationRowProps {
   app: Application
+  /** The shown fields in screen order; the board settings can hide some. */
+  fields: readonly FieldKey[]
+  /** Days without a status change, once they reach the board's reminder period; otherwise null. */
+  stale: number | null
   busy: boolean
   /** The cell being edited in this row, if any. */
   editingField: FieldKey | null
@@ -31,6 +36,8 @@ export interface ApplicationRowProps {
 /** One application: its editable cells, the status cell that opens the history, and its menu. */
 export function ApplicationRow({
   app,
+  fields,
+  stale,
   busy,
   editingField,
   pendingFor,
@@ -49,7 +56,7 @@ export function ApplicationRow({
 }: ApplicationRowProps) {
   return (
     <tr className={`${styles.row} ${busy ? styles.busy : ''}`} aria-busy={busy || undefined}>
-      {FIELDS.map((field) =>
+      {fields.map((field) =>
         field === 'status' ? (
           <td key={field} className={styles.statusCell}>
             <StatusHistoryTrigger
@@ -73,19 +80,32 @@ export function ApplicationRow({
             onRetry={() => onRetry(field)}
             onDiscard={() => onDiscard(field)}
             onOpenHistory={onEditDateApplied}
+            link={field === 'role' ? app.url : undefined}
           />
         ),
       )}
       <td className={styles.actionCell}>
-        <RowActions
-          label={describe(app)}
-          open={menuOpen}
-          busy={busy}
-          dataAttr={{ 'data-row-actions': app.id }}
-          onOpen={onOpenMenu}
-          onClose={onCloseMenu}
-          onSelect={onSelectAction}
-        />
+        <div className={styles.actions}>
+          {stale !== null && (
+            <StaleWarning
+              days={stale}
+              label={describe(app)}
+              historyOpen={historyOpen}
+              historyId={`history-${app.id}`}
+              onToggleHistory={onToggleHistory}
+            />
+          )}
+          <RowActions
+            label={describe(app)}
+            url={app.url}
+            open={menuOpen}
+            busy={busy}
+            dataAttr={{ 'data-row-actions': app.id }}
+            onOpen={onOpenMenu}
+            onClose={onCloseMenu}
+            onSelect={onSelectAction}
+          />
+        </div>
       </td>
     </tr>
   )

@@ -41,3 +41,12 @@ export function sameValue(a: FieldValue | undefined, b: FieldValue | undefined):
 export function pluralise(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`
 }
+
+/** A short name for a link: its site, e.g. "notion.so" for https://www.notion.so/careers. */
+export function linkLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}

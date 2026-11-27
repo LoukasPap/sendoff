@@ -41,6 +41,10 @@ const SIZES = {
   trash: 16,
   google: 18,
   eye: 18,
+  settings: 16,
+  link: 16,
+  external: 16,
+  alert: 16,
 } as const
 
 export type IconName = keyof typeof SIZES

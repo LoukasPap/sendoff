@@ -116,6 +116,22 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     assert.equal((await call('alice', 'DELETE', `/applications/${app.id}`)).status, 404)
   })
 
+  test('the job link is optional, can be set, changed and removed', async () => {
+    const app = await (await call('liam', 'POST', '/applications', valid)).json()
+    assert.equal(app.url, undefined)
+
+    const set = await call('liam', 'PATCH', `/applications/${app.id}`, { url: '  https://jobs.example.com/42  ' })
+    assert.equal(set.status, 200)
+    assert.equal((await set.json()).url, 'https://jobs.example.com/42', 'trimmed')
+
+    const removed = await (await call('liam', 'PATCH', `/applications/${app.id}`, { url: '' })).json()
+    assert.equal(removed.url, '')
+    assert.equal(removed.role, valid.role, 'other fields are untouched')
+
+    const withLink = await (await call('liam', 'POST', '/applications', { ...valid, url: 'http://example.com' })).json()
+    assert.equal(withLink.url, 'http://example.com')
+  })
+
   test("a user cannot see, change or delete another user's application", async () => {
     const { id } = await (await call('alice', 'POST', '/applications', valid)).json()
 
@@ -135,6 +151,8 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
       { ...valid, salary: -1 },
       { ...valid, statusHistory: [{ status: 'Applied', date: '2026-13-40' }] },
       { ...valid, salary: '62000' },
+      { ...valid, url: 'javascript:alert(1)' },
+      { ...valid, url: 'not a link' },
     ]
     for (const body of bad) {
       assert.equal((await call('alice', 'POST', '/applications', body)).status, 400, JSON.stringify(body))

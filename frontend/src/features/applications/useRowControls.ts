@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { todayISO } from '../../lib/dates'
 import { focusWhenReady } from '../../lib/focus'
 import { describe } from '../../lib/format'
+import { staleFor } from '../../domain/statusHistory'
 import { FIELDS, type Application, type FieldKey } from '../../domain/types'
 import { useAnnounce } from '../../state/announcer'
 import type { ApplicationRowProps } from './ApplicationRow'
@@ -21,14 +23,21 @@ export const STACKED_ORDER: readonly FieldKey[] = ['role', 'company', 'status', 
 
 /**
  * Everything the desktop table and the tablet list share: the cell being edited, the open status
- * history, the open row menu, and archiving or deleting a row. `order` is the fields in screen order.
+ * history, the open row menu, and archiving or deleting a row. `order` is the shown fields in screen
+ * order; `staleDays` is the board's reminder period.
  */
-export function useRowControls(store: ApplicationsStore, panelId: string, onNotice: (notice: RowNotice) => void, order: readonly FieldKey[] = FIELDS) {
+export function useRowControls(
+  store: ApplicationsStore,
+  panelId: string,
+  onNotice: (notice: RowNotice) => void,
+  { order, staleDays }: { order: readonly FieldKey[]; staleDays: number },
+) {
   const announce = useAnnounce()
   const editing = useCellEditing(store, order)
   const history = useHistoryView()
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Application | null>(null)
+  const [linking, setLinking] = useState<Application | null>(null)
   const { pending, rowBusy } = store
 
   async function runRowAction(app: Application, action: RowMenuAction) {
@@ -49,9 +58,13 @@ export function useRowControls(store: ApplicationsStore, panelId: string, onNoti
   }
 
   /** The props of one row, whichever layout draws it. */
+  const today = todayISO()
+
   function rowProps(app: Application): ApplicationRowProps {
     return {
       app,
+      fields: order,
+      stale: staleFor(app.statusHistory, staleDays, today),
       busy: Boolean(rowBusy[app.id]),
       editingField: FIELDS.find((field) => editing.isEditing(app.id, field)) ?? null,
       pendingFor: (field) => pending[pendingKey(app.id, field)],
@@ -77,6 +90,7 @@ export function useRowControls(store: ApplicationsStore, panelId: string, onNoti
       onCloseMenu: () => setMenuOpenId((current) => (current === app.id ? null : current)),
       onSelectAction: (action) => {
         if (action === 'delete') setDeleting(app)
+        else if (action === 'link') setLinking(app)
         else void runRowAction(app, 'archive')
       },
     }
@@ -85,7 +99,20 @@ export function useRowControls(store: ApplicationsStore, panelId: string, onNoti
   return {
     history,
     deleting,
+    linking,
     rowProps,
+    saveLink: (url: string, attempt: number) => store.updateApplication(linking!.id, { url }, attempt),
+    closeLinking(saved: Application | null) {
+      const target = linking
+      setLinking(null)
+      if (!target) return
+      if (saved) {
+        const message = saved.url ? `Saved the job link for ${describe(saved)}.` : `Removed the job link for ${describe(saved)}.`
+        onNotice({ kind: 'success', message })
+        announce(message)
+      }
+      focusWhenReady(`[data-row-actions="${target.id}"]`)
+    },
     confirmDelete() {
       const target = deleting
       setDeleting(null)

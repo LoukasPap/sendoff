@@ -1,7 +1,8 @@
-import { FIELDS, type Application, type StatusStep } from '../../domain/types'
+import type { Application, StatusStep } from '../../domain/types'
 import { describe } from '../../lib/format'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { StatusHistoryPanel } from '../status-history/StatusHistoryPanel'
+import { JobLinkDialog } from './JobLinkDialog'
 import styles from './ApplicationsTable.module.css'
 import stacked from './StackedApplications.module.css'
 import type { RowControls } from './useRowControls'
@@ -14,10 +15,12 @@ interface RowHistoryProps {
   onSave: (steps: StatusStep[], attempt: number) => Promise<Application>
   /** `row`: a full-width table row. `block`: a box under a tablet list item. */
   layout: 'row' | 'block'
+  /** For `row`: how many columns the table has. */
+  columns?: number
 }
 
 /** The status history under a row: the open one, and the one still playing its closing animation. */
-export function RowHistory({ app, controls, onSave, layout }: RowHistoryProps) {
+export function RowHistory({ app, controls, onSave, layout, columns }: RowHistoryProps) {
   const { history } = controls
   return [history.open, history.closing].map((view) => {
     if (view?.id !== app.id) return null
@@ -37,7 +40,7 @@ export function RowHistory({ app, controls, onSave, layout }: RowHistoryProps) {
     )
     return layout === 'row' ? (
       <tr key={view.n} className={styles.historyRow}>
-        <td colSpan={FIELDS.length + 1}>{panel}</td>
+        <td colSpan={columns}>{panel}</td>
       </tr>
     ) : (
       <div key={view.n} className={stacked.history}>
@@ -47,9 +50,9 @@ export function RowHistory({ app, controls, onSave, layout }: RowHistoryProps) {
   })
 }
 
-/** The questions asked before losing unsaved history changes or deleting a row. */
+/** The questions asked before losing unsaved history changes or deleting a row, and the job link dialog. */
 export function RowDialogs({ controls }: { controls: RowControls }) {
-  const { history, deleting } = controls
+  const { history, deleting, linking } = controls
   return (
     <>
       {history.discarding && (
@@ -74,6 +77,7 @@ export function RowDialogs({ controls }: { controls: RowControls }) {
           onCancel={controls.cancelDelete}
         />
       )}
+      {linking && <JobLinkDialog app={linking} onSave={controls.saveLink} onClose={controls.closeLinking} />}
     </>
   )
 }

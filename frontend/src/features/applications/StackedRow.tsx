@@ -6,6 +6,7 @@ import { StatusHistoryTrigger } from '../status-history/StatusHistoryTrigger'
 import type { ApplicationRowProps } from './ApplicationRow'
 import { EditableCell } from './EditableCell'
 import { RowActions } from './RowActions'
+import { StaleWarning } from './StaleWarning'
 import styles from './StackedApplications.module.css'
 
 interface StackedRowProps extends ApplicationRowProps {
@@ -15,10 +16,13 @@ interface StackedRowProps extends ApplicationRowProps {
 
 /**
  * Tablet: one application as a list item. A summary line (role and company, status, salary,
- * date applied, menu), then Found at and Notes. Every field is edited in place, as on desktop.
+ * date applied, warning, menu), then Found at and Notes. The board settings can hide date
+ * applied, Found at and Notes. Every field is edited in place, as on desktop.
  */
 export function StackedRow({
   app,
+  fields,
+  stale,
   busy,
   editingField,
   pendingFor,
@@ -50,8 +54,10 @@ export function StackedRow({
       onRetry={() => onRetry(field)}
       onDiscard={() => onDiscard(field)}
       onOpenHistory={onEditDateApplied}
+      link={field === 'role' ? app.url : undefined}
     />
   )
+  const shows = (field: FieldKey) => fields.includes(field)
 
   return (
     <li className={`${styles.row}${busy ? styles.busy : ''}`} aria-label={describe(app)} aria-busy={busy || undefined}>
@@ -70,10 +76,20 @@ export function StackedRow({
           />
         </div>
         {cell('salary', styles.salaryField)}
-        {cell('dateApplied', styles.dateField)}
+        {shows('dateApplied') && cell('dateApplied', styles.dateField)}
         <div className={styles.actions}>
+          {stale !== null && (
+            <StaleWarning
+              days={stale}
+              label={describe(app)}
+              historyOpen={historyOpen}
+              historyId={`history-${app.id}`}
+              onToggleHistory={onToggleHistory}
+            />
+          )}
           <RowActions
             label={describe(app)}
+            url={app.url}
             open={menuOpen}
             busy={busy}
             dataAttr={{ 'data-row-actions': app.id }}
@@ -83,13 +99,15 @@ export function StackedRow({
           />
         </div>
       </div>
-      <div className={styles.foundAt}>
-        <span className={styles.foundLabel} aria-hidden="true">
-          Found at
-        </span>
-        {cell('foundAt', styles.foundField)}
-      </div>
-      {cell('notes', styles.notesField)}
+      {shows('foundAt') && (
+        <div className={styles.foundAt}>
+          <span className={styles.foundLabel} aria-hidden="true">
+            Found at
+          </span>
+          {cell('foundAt', styles.foundField)}
+        </div>
+      )}
+      {shows('notes') && cell('notes', styles.notesField)}
       {children}
     </li>
   )
