@@ -30,8 +30,9 @@ Sign-in: Cognito Hosted UI, Google only.
 ## Features
 
 - Add an application in an in-table draft row, with validation.
-- Edit any cell in place: Enter saves, Esc cancels, Tab / Shift+Tab moves to the next cell.
-- Notes open in a floating editor; status is a listbox popover; the applied date has a keyboard-navigable calendar.
+- Edit any cell in place: Enter saves, Esc cancels, Tab / Shift+Tab moves to the next cell. Notes open in a floating editor.
+- Status is a history of steps (Applied → Interview → Offer …), each with an optional date. The status cell opens a panel under the row to add, insert, change or remove steps, with a keyboard-navigable calendar. See [docs/status-history.md](docs/status-history.md).
+- Three layouts: the table on desktop, a stacked list on tablet, and cards with bottom drawers on mobile. On mobile the details drawer shows the latest status with the full history on request, and the edit drawer saves the fields and the status history together.
 - Search by role or company, filter by status, sort by date.
 - Archive or delete a record from its ⋮ menu; failed saves keep the edit with Retry / Discard.
 - Light and dark theme, empty / loading / error states, and screen-reader announcements.
@@ -95,11 +96,17 @@ bash scripts/deploy-frontend.sh
 ## Project structure
 
 ```
-frontend/src/
-  api/          httpApi (backend), localApi (guest), mockApi, Cognito auth, guest import
-  state/        application store, theme, live-region announcer
-  components/   UI, each with a CSS module
-  lib/          dates, formatting, validation, filtering
+frontend/src/           layered; see docs/frontend-structure.md for the import rule
+  domain/               types and rules: status history, filters, validation
+  lib/                  small helpers: dates, focus, formatting, ids
+  data/                 demo and seed data
+  api/                  httpApi (backend), localApi (guest), mockApi, Cognito auth, guest import
+  state/                theme, viewport, live-region announcer
+  ui/                   generic building blocks: Modal, BottomDrawer, date picker
+  shell/                header and guest import dialog
+  features/
+    applications/       the table, tablet list and mobile cards, editing, the store
+    status-history/     the history panel and its steps
 backend/
   app.ts, publisher.ts, worker.ts   local entry points
   lambda/                Lambda handlers (api, publisher, worker)
