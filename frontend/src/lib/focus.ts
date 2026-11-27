@@ -17,3 +17,6 @@ export function focusWhenReady(selector: string, frames = 20): void {
 export const cellKey = (id: string, field: string) => `${id}:${field}`
 
 export const cellSelector = (id: string, field: string) => `[data-cell="${cellKey(id, field)}"]`
+
+/** The View button of a record in the mobile list. */
+export const viewSelector = (id: string) => `[data-view="${id}"]`

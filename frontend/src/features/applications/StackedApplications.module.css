@@ -1,0 +1,157 @@
+/* Tablet: one record per list item, summary line plus Found at and Notes. */
+.panel:focus-visible {
+  outline-offset: 2px;
+}
+
+.head,
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.head {
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.identity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.statusField {
+  flex: none;
+  width: 148px;
+}
+
+.salaryField {
+  flex: none;
+  width: 110px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.dateField {
+  flex: none;
+  width: 124px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.head .salaryField {
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  width: 32px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row:hover {
+  background: var(--hover);
+}
+
+.busy {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.roleField {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.companyField {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.foundAt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.foundLabel {
+  flex: none;
+}
+
+.foundField {
+  flex: 1;
+  min-width: 0;
+}
+
+.notesField {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* The status history under a row, edge to edge. Its narrow layout follows this width. */
+.history {
+  container-type: inline-size;
+  margin: 4px -16px -14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.draftCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  background: var(--primary-soft);
+}
+
+.draftIntro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.draftTitle {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 25px;
+}
+
+.draftHint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}

@@ -68,3 +68,28 @@
     animation: none;
   }
 }
+
+.block {
+  position: static;
+  width: auto;
+  padding: 48px 20px;
+}
+
+.loadingBlock {
+  display: flex;
+  flex-direction: column;
+}
+
+.loadingLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 64px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.loadingLine:last-child {
+  border-bottom: 0;
+}

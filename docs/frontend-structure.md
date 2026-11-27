@@ -7,11 +7,11 @@ Each layer may import from the layers above it in this table, never from the one
 | Folder | What goes here | May import |
 | --- | --- | --- |
 | `domain/` | Types and rules of the app, with no React: `types`, `statusHistory`, `filters`, `validation` | `lib/` |
-| `lib/` | Small helpers: `dates`, `focus`, `format`, `ids` | `domain/` types only |
+| `lib/` | Small helpers: `dates`, `focus`, `focusTrap`, `format`, `ids` | `domain/` types only |
 | `data/` | Demo and seed data | `domain/`, `lib/` |
 | `api/` | Talking to the backend, plus the local and mock versions of it | `domain/`, `lib/`, `data/` |
-| `state/` | App-wide React context: the screen-reader announcer, the theme | `domain/`, `lib/` |
-| `ui/` | Generic building blocks with no app knowledge: `Icon`, `Modal`, `ConfirmDialog`, `DatePickerModal` | `domain/`, `lib/`, `state/` |
+| `state/` | App-wide React state: the screen-reader announcer, the theme, the viewport (desktop, tablet or mobile) | `domain/`, `lib/` |
+| `ui/` | Generic building blocks with no app knowledge: `Icon`, `Modal`, `BottomDrawer`, `ConfirmDialog`, `DatePickerModal` | `domain/`, `lib/`, `state/` |
 | `shell/` | The page frame around the features: `Header`, `GuestImportDialog` | everything above, not `features/` |
 | `features/<name>/` | One part of the app: its components, hooks and styles | everything above |
 | `App.tsx`, `main.tsx` | Wiring the features into the page | everything |
@@ -29,14 +29,21 @@ Each layer may import from the layers above it in this table, never from the one
 
 ### `features/applications/`
 
-The applications table.
+The applications list, in one of three layouts. `App.tsx` picks one by viewport: the table on
+desktop, the stacked list on tablet, the cards and drawers on mobile.
 
 | File | Role |
 | --- | --- |
-| `ApplicationsTable.tsx` | The table: header, rows, footer, row actions and the confirm dialogs |
-| `ApplicationRow.tsx` | One row: its cells, the status trigger and the row menu |
+| `ApplicationsTable.tsx` | Desktop: the table with header, rows and footer |
+| `ApplicationRow.tsx` | One table row: its cells, the status trigger and the row menu |
+| `StackedApplications.tsx`, `StackedRow.tsx` | Tablet: one list item per application, the add form as a card above the list |
+| `MobileApplications.tsx` | Mobile: one card per application; details and editing open in bottom drawers |
+| `ApplicationDetailsDrawer.tsx` | Mobile: the details drawer, with the latest status and the full history on request |
+| `ApplicationFormDrawer.tsx` | Mobile: the add and edit form drawer. Editing includes the status history, saved with the fields |
+| `ApplicationForm.tsx`, `FormTextField.tsx` | The add and edit form fields, shared by the tablet card and the mobile drawer |
+| `useRowControls.ts`, `RowExtras.tsx` | Shared by desktop and tablet: cell editing, the open history, the row menu, and the history panel and confirm dialogs under the rows |
 | `EditableCell.tsx`, `InlineEditor.tsx`, `NotesEditor.tsx`, `SaveFeedback.tsx`, `DateAppliedNote.tsx` | Editing one cell |
-| `DraftRow.tsx` | The row for adding a new application |
+| `DraftRow.tsx` | Desktop: the row for adding a new application |
 | `RowActions.tsx` | The ⋯ menu on each row |
 | `TableStates.tsx` | Loading, error, empty and no-results states |
 | `Toolbar.tsx` | Search, status filter and the add button |
@@ -46,11 +53,13 @@ The applications table.
 
 ### `features/status-history/`
 
-The status history panel under a row.
+The status history: a panel under a row on desktop and tablet, a section of the edit drawer on
+mobile.
 
 | File | Role |
 | --- | --- |
-| `StatusHistoryPanel.tsx` | The panel: head, list of steps, add menu, date picker |
+| `StatusHistoryPanel.tsx` | The panel under a row: head with Cancel and Save, then the steps |
+| `StatusHistorySteps.tsx` | The editable steps, add menu and date picker, shared by the panel and the mobile edit drawer |
 | `StatusHistoryTrigger.tsx` | The status cell button that opens the panel |
 | `StepCard.tsx` | One step: status, date, edit and delete |
 | `StepConnector.tsx` | The line between steps (insert button, days between) and the add button at the end |

@@ -231,6 +231,24 @@ export function useApplications() {
   const archiveApplication = useCallback((id: string) => runRowAction(id, 'archive'), [runRowAction])
   const deleteApplication = useCallback((id: string) => runRowAction(id, 'delete'), [runRowAction])
 
+  /**
+   * Saves several fields of one record in a single request (the mobile edit drawer). Rejects
+   * on failure so the drawer can keep the edits and offer Retry. Any failed inline edit of a
+   * field this patch covers is superseded and dropped.
+   */
+  const updateApplication = useCallback(
+    async (id: string, patch: Partial<ApplicationDraft>, attempt: number): Promise<Application> => {
+      const updated = await api.update(id, patch, attempt)
+      setItems((prev) => prev.map((app) => (app.id === id ? updated : app)))
+      const fields = Object.keys(patch)
+      updatePending((prev) =>
+        Object.fromEntries(Object.entries(prev).filter(([, edit]) => edit.id !== id || !fields.includes(edit.field))),
+      )
+      return updated
+    },
+    [updatePending],
+  )
+
   /** Rejects on failure so the draft row can keep its values and offer Retry. */
   const createApplication = useCallback(async (draft: ApplicationDraft, attempt: number): Promise<Application> => {
     const created = await api.create(draft, attempt)
@@ -253,6 +271,7 @@ export function useApplications() {
     saveField,
     saveHistory,
     discardPending,
+    updateApplication,
     createApplication,
     archiveApplication,
     deleteApplication,

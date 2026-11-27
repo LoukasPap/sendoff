@@ -1,17 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { FOCUSABLE, trapTab } from '../lib/focusTrap'
 import styles from './Modal.module.css'
-
-const FOCUSABLE = [
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'textarea:not([disabled])',
-  'select:not([disabled])',
-  'a[href]',
-  '[tabindex]',
-]
-  .map((selector) => `${selector}:not([tabindex="-1"])`)
-  .join(',')
 
 interface ModalProps {
   title: string
@@ -46,19 +36,7 @@ export function Modal({ title, description, onClose, children, footer, initialFo
       onClose()
       return
     }
-    if (event.key !== 'Tab' || !dialogRef.current) return
-    const nodes = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
-    if (nodes.length === 0) return
-    const first = nodes[0]
-    const last = nodes[nodes.length - 1]
-    const active = document.activeElement
-    if (event.shiftKey && (active === first || !dialogRef.current.contains(active))) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && (active === last || !dialogRef.current.contains(active))) {
-      event.preventDefault()
-      first.focus()
-    }
+    trapTab(event, dialogRef.current)
   }
 
   return createPortal(

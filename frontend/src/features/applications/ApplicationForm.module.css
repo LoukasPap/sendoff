@@ -1,0 +1,162 @@
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* Mobile drawer: role and company take the full width, the short fields pair up. */
+.sheet {
+  gap: 14px;
+}
+
+.sheet .role,
+.sheet .company {
+  grid-column: 1 / -1;
+}
+
+/* Tablet card: everything pairs up. */
+.card {
+  gap: 16px;
+}
+
+.notes,
+.status,
+.history {
+  grid-column: 1 / -1;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+}
+
+.control,
+.form :global([data-draft='status']) {
+  display: block;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.form :global([data-draft='status']) {
+  display: flex;
+}
+
+.control::placeholder {
+  color: var(--muted);
+}
+
+/* Focused and edited fields: 2px border, padding trimmed so the text doesn't move. */
+.control:focus-visible,
+.edited,
+.form :global([data-draft='status'][aria-expanded='true']),
+.form :global([data-draft='status']:focus-visible),
+.form :global([data-draft='status'][data-edited]) {
+  padding: 0 11px;
+  border: 2px solid var(--field-edited);
+  outline: none;
+}
+
+.textarea {
+  height: 94px;
+  padding: 12px;
+  resize: vertical;
+}
+
+.card .textarea {
+  height: 62px;
+  padding: 10px 12px;
+}
+
+.textarea:focus-visible,
+.textarea.edited {
+  padding: 11px;
+}
+
+.card .textarea:focus-visible,
+.card .textarea.edited {
+  padding: 9px 11px;
+}
+
+.invalid,
+.invalid:focus-visible {
+  padding: 0 11px;
+  border: 2px solid var(--danger);
+}
+
+.dateButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+
+.dateButton:disabled {
+  cursor: progress;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.status {
+  color: var(--primary-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+}
+
+.failure {
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+}
+
+.actions :global(.btn) {
+  height: 44px;
+}
+
+.sheetActions .cancel {
+  flex: none;
+  width: 104px;
+  border-color: var(--control-muted);
+  background: var(--control-muted);
+  font-size: 14px;
+}
+
+.sheetActions .submit {
+  flex: 1;
+  font-size: 14px;
+}
+
+.cardActions {
+  justify-content: flex-end;
+}
+
+.cardActions .cancel {
+  width: 90px;
+}
+
+.cardActions .submit {
+  min-width: 155px;
+}

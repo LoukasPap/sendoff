@@ -112,16 +112,34 @@
   object-fit: cover;
 }
 
-@media (max-width: 720px) {
+/* Tablet (768px design) */
+@media (max-width: 1099px) {
   .header {
-    padding: 0 16px;
-  }
-
-  .left {
-    gap: 20px;
+    padding: 0 24px;
   }
 
   .workspace {
+    display: none;
+  }
+}
+
+/* Mobile (390px design): brand, appearance switch and profile only. */
+@media (max-width: 639px) {
+  .header {
+    height: 64px;
+    padding: 0 16px;
+  }
+
+  .nav {
+    display: none;
+  }
+
+  .right {
+    gap: 8px;
+  }
+
+  /* "Sign in with Google" shortens to "Sign in" next to the Google icon. */
+  .wide {
     display: none;
   }
 }

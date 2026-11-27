@@ -7,7 +7,7 @@ import { EditableCell, type CommitVia } from './EditableCell'
 import { RowActions, type RowMenuAction } from './RowActions'
 import type { PendingEdit } from './useApplications'
 
-interface ApplicationRowProps {
+export interface ApplicationRowProps {
   app: Application
   busy: boolean
   /** The cell being edited in this row, if any. */

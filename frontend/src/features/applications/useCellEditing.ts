@@ -15,8 +15,11 @@ export function focusCell(id: string, field: FieldKey) {
   focusWhenReady(cellSelector(id, field))
 }
 
-/** The one table cell being edited, and saving, retrying or dropping what was typed in it. */
-export function useCellEditing(store: ApplicationsStore) {
+/**
+ * The one table cell being edited, and saving, retrying or dropping what was typed in it.
+ * `order` is the fields in screen order, which Tab and Shift+Tab follow out of an editor.
+ */
+export function useCellEditing(store: ApplicationsStore, order: readonly FieldKey[] = FIELDS) {
   const announce = useAnnounce()
   const [editing, setEditing] = useState<EditTarget | null>(null)
   const { pending } = store
@@ -34,7 +37,7 @@ export function useCellEditing(store: ApplicationsStore) {
     setEditing(null)
 
     if (via === 'tab' || via === 'shift-tab') {
-      const neighbour = FIELDS[FIELDS.indexOf(field) + (via === 'tab' ? 1 : -1)]
+      const neighbour = order[order.indexOf(field) + (via === 'tab' ? 1 : -1)]
       focusCell(app.id, neighbour ?? field)
     } else if (via !== 'blur') {
       focusCell(app.id, field)

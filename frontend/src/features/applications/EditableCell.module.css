@@ -49,3 +49,39 @@
 .editing {
   background: var(--surface);
 }
+
+/* Tablet rows: the field keeps the row's typography and only shows a hover / focus surface. */
+.stacked {
+  min-width: 0;
+  border-radius: 6px;
+}
+
+.stacked .cell {
+  height: auto;
+  min-height: 28px;
+  margin: -4px -6px;
+  width: calc(100% + 12px);
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.stacked .cell:hover {
+  background: var(--hover);
+}
+
+.stacked .cell:focus-visible {
+  outline-offset: 0;
+}
+
+.stacked .text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.stacked.failed {
+  box-shadow: 0 0 0 1px var(--danger);
+}
