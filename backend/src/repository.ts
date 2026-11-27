@@ -2,7 +2,6 @@ import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client
 import {
   DeleteCommand,
   DynamoDBDocumentClient,
-  GetCommand,
   PutCommand,
   QueryCommand,
   UpdateCommand,
@@ -10,7 +9,7 @@ import {
 import { decodeTime, ulid } from 'ulid'
 import type { Config } from './config.ts'
 import type { CreateApplication, ImportApplication, UpdateApplication } from './schemas.ts'
-import { applyLegacyStatus, statusHistorySchema, summarize, withStatusHistory, type Status } from './status-history.ts'
+import { summarize, withStatusHistory, type Status } from './status-history.ts'
 
 /** How many conditional writes an import runs at once. */
 const IMPORT_CONCURRENCY = 25
@@ -141,14 +140,7 @@ export function createApplicationRepository(client: DynamoDBDocumentClient, tabl
       return added
     },
 
-    async update(userId, id, { status, dateApplied, ...patch }) {
-      // An older client sent a single status or date applied: merge it into the stored history.
-      if ((status !== undefined || dateApplied !== undefined) && !patch.statusHistory) {
-        const { Item } = await client.send(new GetCommand({ TableName: tableName, Key: { userId, id } }))
-        if (!Item) return null
-        const current = withStatusHistory(Item).statusHistory
-        patch.statusHistory = statusHistorySchema.parse(applyLegacyStatus(current, { status, dateApplied }))
-      }
+    async update(userId, id, patch) {
       const changes = { ...patch, updatedAt: new Date().toISOString() }
       const entries = Object.entries(changes).filter(([, value]) => value !== undefined)
       // Placeholders for every name: `status` and `role` are DynamoDB reserved words.

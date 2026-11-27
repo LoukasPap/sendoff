@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateSchema, historyFrom, statusHistorySchema, STATUSES } from './status-history.ts'
+import { historyFrom, statusHistorySchema, type StatusStep } from './status-history.ts'
 
 /** Mirrors the frontend's validation rules (frontend/src/lib/validation.ts). */
 const fields = {
@@ -17,43 +17,26 @@ const fields = {
 export const FIELD_NAMES = Object.keys(fields) as (keyof typeof fields)[]
 
 /**
- * Clients send `statusHistory`. Older clients send a single `status` and `dateApplied`
- * instead; they are still accepted and turned into a history. Remove once no client sends them.
+ * The status is sent as a whole `statusHistory`. Without one, a new application starts with a
+ * single Applied step. The derived `status` and `dateApplied` are read-only: like any unknown
+ * key, they are dropped from a request.
  */
-const legacyStatus = {
-  status: z.enum(STATUSES).optional(),
-  dateApplied: dateSchema.nullable().optional(),
-}
-
-/** A history from the request: the one sent, or the one the legacy fields stand for. */
-const withHistory = <T extends { statusHistory?: unknown; status?: unknown; dateApplied?: unknown }>(
-  schema: z.ZodType<T>,
-) =>
-  schema.transform(({ statusHistory, status, dateApplied, ...rest }, ctx) => {
-    const parsed = statusHistorySchema.safeParse(
-      statusHistory ?? historyFrom({ status: status as never, dateApplied: dateApplied as never }),
-    )
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues)
-        ctx.addIssue({ ...issue, path: ['statusHistory', ...issue.path] } as never)
-      return z.NEVER
-    }
-    return { ...rest, statusHistory: parsed.data }
-  })
+const history = { statusHistory: statusHistorySchema.optional() }
+const withDefaultHistory = <T extends { statusHistory?: StatusStep[] }>({ statusHistory, ...rest }: T) => ({
+  ...rest,
+  statusHistory: statusHistory ?? historyFrom({}),
+})
 
 /** Body of `POST /applications`. Unknown keys (such as `userId`) are dropped. */
-export const createApplicationSchema = withHistory(
-  z.object({ ...fields, statusHistory: z.unknown().optional(), ...legacyStatus }),
-)
+export const createApplicationSchema = z.object({ ...fields, ...history }).transform(withDefaultHistory)
 export type CreateApplication = z.output<typeof createApplicationSchema>
 
 /**
  * Body of `PATCH /applications/:id`: any non-empty subset of the fields, `archived`, and the
- * whole `statusHistory`. Legacy `status` / `dateApplied` are merged into the stored history
- * by the repository, since that needs the current one.
+ * whole `statusHistory`.
  */
 export const updateApplicationSchema = z
-  .object({ ...fields, statusHistory: statusHistorySchema, archived: z.boolean(), ...legacyStatus })
+  .object({ ...fields, statusHistory: statusHistorySchema, archived: z.boolean() })
   .partial()
   .refine((patch) => Object.keys(patch).length > 0, 'Send at least one field to update.')
 export type UpdateApplication = z.output<typeof updateApplicationSchema>
@@ -72,17 +55,7 @@ export const MAX_IMPORT = 100
  * come with the ids the browser generated.
  */
 export const importApplicationsSchema = z
-  .array(
-    withHistory(
-      z.object({
-        id: applicationIdSchema,
-        ...fields,
-        archived: z.boolean(),
-        statusHistory: z.unknown().optional(),
-        ...legacyStatus,
-      }),
-    ),
-  )
+  .array(z.object({ id: applicationIdSchema, ...fields, archived: z.boolean(), ...history }).transform(withDefaultHistory))
   .max(MAX_IMPORT)
 export type ImportApplication = z.output<typeof importApplicationsSchema>[number]
 

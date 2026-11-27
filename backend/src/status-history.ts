@@ -64,7 +64,7 @@ export const statusHistorySchema = z
 
 export type StatusStep = z.output<typeof statusHistorySchema>[number]
 
-/** The single status and date applied the API had before histories. */
+/** The single status and date applied that rows saved before histories still have. */
 export interface LegacyStatus {
   status?: Status
   dateApplied?: string | null
@@ -72,7 +72,8 @@ export interface LegacyStatus {
 
 /**
  * The history a single status stands for: Applied with the date applied, then the status
- * itself unless it is Applied. `ids` makes the result repeatable for rows read from the table.
+ * itself unless it is Applied. With no status it is the starting history of a new application.
+ * `ids` makes the result repeatable for rows read from the table.
  */
 export function historyFrom(
   { status = 'Applied', dateApplied = null }: LegacyStatus,
@@ -80,23 +81,6 @@ export function historyFrom(
 ): StatusStep[] {
   const applied: StatusStep = { id: ids[0], status: 'Applied', date: dateApplied }
   return status === 'Applied' ? [applied] : [applied, { id: ids[1], status, date: null }]
-}
-
-/**
- * Applies a write from a client that still sends a single status (and date applied) to a
- * history. A new status is added as a step; it replaces the last step when that one is final,
- * and Applied goes back to just the first step. The result still has to pass the schema.
- */
-export function applyLegacyStatus(history: StatusStep[], { status, dateApplied }: LegacyStatus): StatusStep[] {
-  let steps = [...history]
-  if (dateApplied !== undefined) steps[0] = { ...steps[0], date: dateApplied }
-  const last = steps[steps.length - 1]
-  if (status === undefined || status === last.status) return steps
-  if (status === 'Applied') return [steps[0]]
-  const step: StatusStep = { id: ulid(), status, date: null }
-  if (FINAL_STATUSES.includes(last.status) && steps.length > 1) steps = [...steps.slice(0, -1), step]
-  else steps.push(step)
-  return steps
 }
 
 /** The current status and date applied, read from a history. */
