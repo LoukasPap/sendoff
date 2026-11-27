@@ -25,6 +25,10 @@ interface EditableCellProps {
   onDiscard: () => void
   /** For "Date applied", which isn't edited here: opens the status history instead. */
   onOpenHistory: () => void
+  /** `table`: a 60px `<td>` in the desktop table. `stacked`: a compact `<div>` in a tablet row. */
+  variant?: 'table' | 'stacked'
+  /** Extra class for the wrapper, e.g. the tablet row's per-field typography. */
+  className?: string
 }
 
 export function EditableCell({
@@ -38,6 +42,8 @@ export function EditableCell({
   onRetry,
   onDiscard,
   onOpenHistory,
+  variant = 'table',
+  className = '',
 }: EditableCellProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const label = FIELD_LABELS[field]
@@ -56,6 +62,7 @@ export function EditableCell({
         field={field}
         initialValue={toInputValue(current)}
         label={`${label}, ${target}`}
+        compact={variant === 'stacked'}
         onCommit={onCommit}
         onCancel={() => onCancel(true)}
       />
@@ -99,11 +106,15 @@ export function EditableCell({
     )
   }
 
+  const Wrapper = variant === 'stacked' ? 'div' : 'td'
   return (
-    <td className={`${styles.td} ${failed ? styles.failed : ''} ${saving ? styles.saving : ''} ${editing ? styles.editing : ''}`} aria-busy={saving || undefined}>
+    <Wrapper
+      className={`${styles.td} ${variant === 'stacked' ? styles.stacked : ''} ${failed ? styles.failed : ''} ${saving ? styles.saving : ''} ${editing ? styles.editing : ''} ${className}`}
+      aria-busy={saving || undefined}
+    >
       {body}
       {pending && <SaveFeedback pending={pending} fieldName={label.toLowerCase()} onRetry={onRetry} onDiscard={onDiscard} />}
-    </td>
+    </Wrapper>
   )
 }
 

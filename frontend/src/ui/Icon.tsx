@@ -15,6 +15,7 @@ const SIZES = {
   sun: 18,
   moon: 18,
   plus: 16,
+  'plus-large': 24,
   search: 16,
   info: 14,
   'sort-down': 13,
@@ -39,6 +40,7 @@ const SIZES = {
   archive: 16,
   trash: 16,
   google: 18,
+  eye: 18,
 } as const
 
 export type IconName = keyof typeof SIZES

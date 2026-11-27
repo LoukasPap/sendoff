@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import styles from './App.module.css'
-import { ApplicationsTable, type RowNotice } from './features/applications/ApplicationsTable'
+import { ApplicationsTable } from './features/applications/ApplicationsTable'
+import { MobileApplications } from './features/applications/MobileApplications'
+import { StackedApplications } from './features/applications/StackedApplications'
+import type { RowNotice } from './features/applications/useRowControls'
 import { GuestImportDialog } from './shell/GuestImportDialog'
 import { Header } from './shell/Header'
 import { Icon } from './ui/Icon'
 import { Toolbar } from './features/applications/Toolbar'
 import { matchesFilters, sortByDate } from './domain/filters'
-import { cellSelector, focusWhenReady } from './lib/focus'
+import { cellSelector, focusWhenReady, viewSelector } from './lib/focus'
 import { describe, pluralise } from './lib/format'
 import { tabId } from './lib/ids'
 import { useAnnounce } from './state/announcer'
+import { useViewport } from './state/viewport'
 import { useApplications } from './features/applications/useApplications'
 import { FIELD_LABELS, STATUS_FILTERS, type Application, type SortDirection, type StatusFilter } from './domain/types'
 
@@ -18,6 +22,7 @@ const PANEL_ID = 'applications-panel'
 export default function App() {
   const store = useApplications()
   const announce = useAnnounce()
+  const viewport = useViewport()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('All')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
@@ -114,13 +119,30 @@ export default function App() {
     const message = `Added ${describe(created)}.`
     setNotice({ kind: 'success', message })
     announce(message)
-    focusWhenReady(cellSelector(created.id, 'role'))
+    focusWhenReady(viewport === 'mobile' ? viewSelector(created.id) : cellSelector(created.id, 'role'))
   }
 
   function clearFilters() {
     setQuery('')
     setStatus('All')
     focusWhenReady(`#${tabId('All')}`)
+  }
+
+  const listProps = {
+    store,
+    rows,
+    query,
+    statusFilter: status,
+    sortDirection,
+    onToggleSort: () => setSortDirection((direction) => (direction === 'desc' ? 'asc' : 'desc')),
+    draftOpen,
+    onAdd: openDraft,
+    onDraftCancel: closeDraft,
+    onDraftCreated: handleCreated,
+    onClearFilters: clearFilters,
+    onNotice: setNotice,
+    panelId: PANEL_ID,
+    labelledBy: tabId(status),
   }
 
   return (
@@ -139,16 +161,18 @@ export default function App() {
             </div>
             <p className={styles.subtitle}>Every opportunity, one place. Keep your job search moving.</p>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={openDraft}
-            aria-disabled={draftOpen || undefined}
-            data-add-button
-          >
-            <Icon name="plus" />
-            Add application
-          </button>
+          {viewport !== 'mobile' && (
+            <button
+              type="button"
+              className={`btn btn-primary ${styles.addButton}`}
+              onClick={openDraft}
+              aria-disabled={draftOpen || undefined}
+              data-add-button
+            >
+              <Icon name="plus" />
+              Add application
+            </button>
+          )}
         </div>
 
         <div className={styles.area}>
@@ -190,31 +214,30 @@ export default function App() {
             </div>
           )}
 
-          <ApplicationsTable
-            store={store}
-            rows={rows}
-            query={query}
-            statusFilter={status}
-            sortDirection={sortDirection}
-            onToggleSort={() => setSortDirection((direction) => (direction === 'desc' ? 'asc' : 'desc'))}
-            draftOpen={draftOpen}
-            onAdd={openDraft}
-            onDraftCancel={closeDraft}
-            onDraftCreated={handleCreated}
-            onClearFilters={clearFilters}
-            onNotice={setNotice}
-            panelId={PANEL_ID}
-            labelledBy={tabId(status)}
-          />
+          {viewport === 'mobile' ? (
+            <MobileApplications {...listProps} />
+          ) : viewport === 'tablet' ? (
+            <StackedApplications {...listProps} />
+          ) : (
+            <ApplicationsTable {...listProps} />
+          )}
 
           <p className={styles.guidance}>
             <Icon name="check" />
             {saving && savingApp
               ? `Saving ${FIELD_LABELS[saving.field].toLowerCase()} for ${describe(savingApp)}…`
-              : 'Your applications are private. Changes are saved when you confirm an edit.'}
+              : viewport === 'mobile'
+                ? 'Your applications are private.'
+                : 'Your applications are private. Changes are saved when you confirm an edit.'}
           </p>
         </div>
       </main>
+
+      {viewport === 'mobile' && (
+        <button type="button" className={styles.fab} onClick={openDraft} aria-label="Add application" data-add-button>
+          <Icon name="plus-large" />
+        </button>
+      )}
 
       {store.guestPrompt !== null && (
         <GuestImportDialog

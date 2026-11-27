@@ -13,6 +13,8 @@ interface InlineEditorProps {
   label: string
   onCommit: (value: FieldValue, exit: EditorExit) => void
   onCancel: () => void
+  /** Tablet rows: no cell padding around the input. */
+  compact?: boolean
 }
 
 const PLACEHOLDERS: Record<InlineEditorProps['field'], string> = {
@@ -22,7 +24,7 @@ const PLACEHOLDERS: Record<InlineEditorProps['field'], string> = {
   foundAt: 'Where you found it',
 }
 
-export function InlineEditor({ field, initialValue, label, onCommit, onCancel }: InlineEditorProps) {
+export function InlineEditor({ field, initialValue, label, onCommit, onCancel, compact }: InlineEditorProps) {
   const [value, setValue] = useState(initialValue)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -64,7 +66,7 @@ export function InlineEditor({ field, initialValue, label, onCommit, onCancel }:
   }
 
   return (
-    <div className={styles.editor}>
+    <div className={`${styles.editor} ${compact ? styles.compact : ''}`}>
       <input
         ref={inputRef}
         type="text"

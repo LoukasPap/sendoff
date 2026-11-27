@@ -86,13 +86,16 @@ export function useHistoryDraft({ app, editApplied, onSave, onSaved, onDirtyChan
     }
   }
 
-  async function save() {
-    if (!dirty || saving) return
+  /** The steps ready to save, or null after showing what is wrong with them. */
+  function validate(): StatusStep[] | null {
     const problem = historyProblem(draft)
-    if (problem) {
-      setError(problem)
-      return
-    }
+    if (!problem) return draft
+    setError(problem)
+    return null
+  }
+
+  async function save() {
+    if (!dirty || saving || !validate()) return
     const next = attempt + 1
     setAttempt(next)
     setSaving(true)
@@ -108,5 +111,8 @@ export function useHistoryDraft({ app, editApplied, onSave, onSaved, onDirtyChan
     }
   }
 
-  return { draft, dirty, saving, error, editingIds, toggleEditing, setStatus, setDate, remove, insert, save }
+  return { draft, dirty, saving, error, editingIds, toggleEditing, setStatus, setDate, remove, insert, validate, save }
 }
+
+export type HistoryDraft = ReturnType<typeof useHistoryDraft>
+

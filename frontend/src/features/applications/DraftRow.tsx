@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { formatDate, todayISO } from '../../lib/dates'
 import { focusWhenReady } from '../../lib/focus'
 import { pluralise } from '../../lib/format'
-import { newStep, statusOptions, type StatusOption } from '../../domain/statusHistory'
+import { NEW_APPLICATION_OPTIONS } from '../../domain/statusHistory'
 import { validateDraft, type DraftInput } from '../../domain/validation'
 import { useAnnounce } from '../../state/announcer'
 import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type FieldKey } from '../../domain/types'
@@ -11,10 +11,6 @@ import { DatePickerModal } from '../../ui/DatePickerModal'
 import styles from './DraftRow.module.css'
 import { Icon } from '../../ui/Icon'
 import { StatusSelect } from '../status-history/StatusSelect'
-
-// A new application starts as Applied plus, at most, one more step, so the same rules apply
-// as for a step added after Applied: no Offer yet to accept or negotiate.
-const DRAFT_STATUS_OPTIONS: StatusOption[] = [{ status: 'Applied' }, ...statusOptions([newStep('Applied')], 1, false)]
 
 interface DraftRowProps {
   onCreate: (draft: ApplicationDraft, attempt: number) => Promise<Application>
@@ -119,7 +115,7 @@ export function DraftRow({ onCreate, onCreated, onCancel }: DraftRowProps) {
               <StatusSelect
                 variant="input"
                 value={input.status}
-                options={DRAFT_STATUS_OPTIONS}
+                options={NEW_APPLICATION_OPTIONS}
                 open={statusOpen}
                 onOpen={() => setStatusOpen(true)}
                 onClose={() => setStatusOpen(false)}

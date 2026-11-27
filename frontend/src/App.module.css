@@ -92,9 +92,68 @@
   font-size: 12px;
 }
 
-@media (max-width: 720px) {
+/* The mobile add button, fixed to the bottom-right corner. */
+.fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 1px solid var(--primary);
+  border-radius: 20px;
+  background: var(--primary);
+  box-shadow: var(--fab-shadow);
+}
+
+.fab:hover {
+  background: var(--primary-hover);
+}
+
+/* Tablet (768px design) */
+@media (max-width: 1099px) {
   .main {
-    padding: 24px 16px 32px;
+    padding: 32px 24px 40px;
+  }
+
+  .pageHeader {
+    align-items: flex-start;
+    margin-bottom: 24px;
+  }
+
+  .addButton {
+    height: 44px;
+  }
+}
+
+/* Mobile (390px design) */
+@media (max-width: 639px) {
+  .main {
+    /* Clears the floating add button, or the details drawer while it is a preview. */
+    padding: 24px 16px max(112px, calc(var(--drawer-peek-space, 0px) + 24px));
+  }
+
+  .pageHeader {
+    margin-bottom: 24px;
+  }
+
+  .intro {
+    gap: 8px;
+  }
+
+  .title {
+    font-size: 26px;
+  }
+
+  .subtitle {
+    line-height: 20px;
+  }
+
+  .area {
+    gap: 12px;
   }
 }
 

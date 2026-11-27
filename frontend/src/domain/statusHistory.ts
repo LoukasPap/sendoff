@@ -123,6 +123,12 @@ export function statusOptions(steps: StatusStep[], position: number, replacing: 
   })
 }
 
+/**
+ * The statuses a new application can start with. It starts as Applied plus, at most, one more
+ * step, so the same rules apply as for a step added after Applied: no Offer yet to accept or negotiate.
+ */
+export const NEW_APPLICATION_OPTIONS: StatusOption[] = [{ status: 'Applied' }, ...statusOptions([newStep('Applied')], 1, false)]
+
 /** Why a step can't be deleted, or null when it can. */
 export function deleteBlockedReason(steps: StatusStep[], index: number): string | null {
   if (index === 0) return 'The Applied step is always kept.'

@@ -1,0 +1,147 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: var(--sheet-backdrop);
+  transition: background-color 0.24s ease;
+}
+
+/* Preview mode: the page behind stays visible and usable. */
+.clear {
+  background: transparent;
+  pointer-events: none;
+}
+
+.clear .drawer {
+  pointer-events: auto;
+  box-shadow: 0 -8px 28px rgba(14, 20, 32, 0.16);
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-height: calc(100dvh - 48px);
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  animation: rise 0.22s ease-out;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.24s ease;
+  will-change: transform;
+}
+
+.dragging {
+  transition: none;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .backdrop {
+    animation: none;
+    transition: none;
+  }
+}
+
+.grab {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 20px;
+  /* The browser must not scroll the page while the heading is dragged. */
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.dragging .grab {
+  cursor: grabbing;
+}
+
+.handle {
+  display: block;
+  flex: none;
+  align-self: center;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+/* A 64 × 24 target around the 4px bar, without moving the layout. */
+.handleButton {
+  display: grid;
+  align-self: center;
+  place-items: center;
+  width: 64px;
+  height: 24px;
+  margin: -10px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: inherit;
+}
+
+.handleButton:hover .handle {
+  background: var(--muted);
+}
+
+.headingRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.heading {
+  min-width: 0;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--control-muted);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.close:hover {
+  background: var(--control-muted-hover);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for focus rings on the first and last fields. */
+  margin: -4px -4px;
+  padding: 4px 4px;
+}
+
+.actions {
+  flex: none;
+}
+
+.note {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}

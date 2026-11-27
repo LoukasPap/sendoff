@@ -1,0 +1,37 @@
+.title {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.intro {
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* Below Notes. The steps stack because this box is narrow (a container query in the panel CSS). */
+.history {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 12px;
+  border: 1px solid var(--history-border);
+  border-radius: 10px;
+  background: var(--history-bg);
+}
+
+.historyTitle {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.historyHint {
+  color: var(--history-muted);
+  font-size: 12px;
+  font-weight: 500;
+}

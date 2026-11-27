@@ -1,0 +1,210 @@
+.company {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.role {
+  margin-top: 2px;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 33px;
+  overflow-wrap: anywhere;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 22px;
+}
+
+.historyHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Thin and gray, beside the label. The button is 44px tall for touch without taking the room. */
+.expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -14px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.expand:hover {
+  color: var(--text);
+}
+
+/* A drawn chevron, so it takes the text colour. Points down; up once open. */
+.chevron {
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.25px solid currentColor;
+  border-bottom: 1.25px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.25s ease;
+}
+
+.expand[aria-expanded='true'] .chevron {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+
+/* The earlier steps fold to no height above the latest one, and unfold smoothly. */
+.earlier {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.28s ease,
+    opacity 0.2s ease;
+}
+
+.earlier > .fold {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The 8px gap under each earlier step is inside the part that folds away. */
+.earlier .step {
+  margin-bottom: 8px;
+}
+
+.open .earlier {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.stepDate {
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .earlier,
+  .chevron {
+    transition: none;
+  }
+}
+
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px 14px;
+  margin: 8px 0 12px;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.notes {
+  grid-column: 1 / -1;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+}
+
+.value {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.notesValue {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.actions :global(.btn) {
+  height: 44px;
+  font-size: 14px;
+}
+
+.edit {
+  width: 100%;
+}
+
+.secondary {
+  display: flex;
+  gap: 12px;
+}
+
+.secondary :global(.btn) {
+  flex: 1;
+}
+
+.archive {
+  border-color: var(--control-muted);
+  background: var(--control-muted);
+}
+
+.archive:hover:not([aria-disabled='true']) {
+  background: var(--control-muted-hover) !important;
+}
+
+.delete {
+  border-color: var(--danger-bg);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.delete:hover:not([aria-disabled='true']) {
+  background: var(--rejected-bg) !important;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 500;
+}

@@ -64,6 +64,13 @@
 
   --shadow-popover: 0 6px 18px rgba(32, 36, 45, 0.12);
   --backdrop: rgba(16, 18, 23, 0.45);
+
+  /* Mobile and tablet layouts */
+  --sheet-backdrop: rgba(14, 20, 32, 0.46);
+  --control-muted: #f3f5f8;
+  --control-muted-hover: #e9ecf1;
+  --field-edited: #34b98a;
+  --fab-shadow: 0 5px 14px rgba(10, 51, 36, 0.16);
 }
 
 :root[data-theme='dark'] {
@@ -122,6 +129,12 @@
 
   --shadow-popover: 0 6px 18px rgba(0, 0, 0, 0.5);
   --backdrop: rgba(0, 0, 0, 0.6);
+
+  --sheet-backdrop: rgba(0, 0, 0, 0.55);
+  --control-muted: #252a33;
+  --control-muted-hover: #2e3440;
+  --field-edited: #84e6c3;
+  --fab-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
 }
 
 *,

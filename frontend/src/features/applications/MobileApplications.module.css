@@ -1,0 +1,161 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guidance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 17px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.sort {
+  margin: -8px -6px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.sort:hover {
+  color: var(--text);
+}
+
+.card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.card:focus-visible {
+  outline-offset: 2px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-head);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.headRole {
+  flex: 1;
+}
+
+.headCompany {
+  width: 70px;
+  font-weight: 500;
+}
+
+.headAction {
+  width: 56px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+/* Column widths include the 10px gaps of the design. */
+.companyCol {
+  width: 80px;
+}
+
+.actionCol {
+  width: 80px;
+}
+
+.table tr {
+  height: 64px;
+  border-bottom: 1px solid var(--border);
+}
+
+.table tr:last-child {
+  border-bottom: 0;
+}
+
+.role {
+  padding: 8px 10px 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.company {
+  padding: 8px 10px 8px 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action {
+  padding: 0 14px 0 10px;
+  text-align: right;
+}
+
+.view {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--primary-tint);
+  color: var(--primary-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.view:hover {
+  background: var(--primary-soft-border);
+}
+
+/* The record open in the details drawer, visible while the drawer is a preview. */
+.current {
+  background: var(--primary-soft);
+}
+
+.current .view {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.busy {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding-left: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}

@@ -84,7 +84,7 @@ export function Header() {
           authConfigured && (
             <button type="button" className="btn" onClick={() => void signIn()}>
               <Icon name="google" />
-              Sign in with Google
+              Sign in<span className={styles.wide}>&nbsp;with Google</span>
             </button>
           )
         )}
