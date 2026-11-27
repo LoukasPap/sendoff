@@ -1,6 +1,6 @@
 // Talks to the real backend (see backend/). Selected by `VITE_API_URL` in `./index.ts`.
 
-import { dropRetired, legacyHistory, toWireHistory, withDerived } from '../domain/statusHistory'
+import { toWireHistory, withDerived } from '../domain/statusHistory'
 import type { Application } from '../domain/types'
 import { getAccessToken } from './auth'
 import { ApiError, type Api } from './types'
@@ -34,7 +34,10 @@ async function request(method: string, path: string, body?: unknown): Promise<un
   return response.status === 204 ? undefined : response.json()
 }
 
-/** Keeps only what the UI uses (the API also returns createdAt and updatedAt). */
+/**
+ * Keeps only what the UI uses (the API also returns createdAt and updatedAt). The API always
+ * returns a history: it converts old rows and leaves out retired steps itself.
+ */
 function toApplication(raw: any): Application {
   return withDerived({
     id: raw.id,
@@ -43,7 +46,7 @@ function toApplication(raw: any): Application {
     salary: raw.salary,
     foundAt: raw.foundAt,
     notes: raw.notes,
-    statusHistory: Array.isArray(raw.statusHistory) ? dropRetired(raw.statusHistory) : legacyHistory(raw.status, raw.dateApplied),
+    statusHistory: raw.statusHistory,
     archived: raw.archived,
   })
 }

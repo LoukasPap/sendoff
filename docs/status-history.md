@@ -27,7 +27,7 @@ Every application the API returns has:
 ## Writing
 
 - **Create** (`POST /applications`): send `statusHistory`. Without it, a history of one Applied
-  step is made.
+  step with no date is made.
 - **Update** (`PATCH /applications/:id`): send the **whole** `statusHistory`; it replaces the
   stored one. Keep the ids of existing steps; leave `id` out for new steps.
 - **Import** (`POST /applications/import`): each item may carry `statusHistory`.
@@ -77,18 +77,18 @@ Figma: https://www.figma.com/design/WioRpKN28K0fmSHbt1a9KV/Application-tracker?n
 
 Waiting was dropped: every step is followed by waiting, and the days shown under the connectors
 say how long. The API no longer accepts it. Saved steps with Waiting are left out when read
-(`dropRetired`, in the backend and the frontend stores); an Offer then left straight before
+(`dropRetired`, in the backend and the guest store); an Offer then left straight before
 another Offer goes too, keeping the later one. The next history write saves the result.
 
-## Legacy fields, to remove later
+## Rows saved before histories
 
-Older clients send a single `status` and `dateApplied`. The API still accepts them: a new
-status is added as a step (it replaces a final last step), `Applied` resets to the first step,
-and `dateApplied` sets the first step's date. Rows saved before histories are converted when
-read (step ids `legacy-applied` / `legacy-status`) and rewritten on their next status write.
+The API no longer accepts a single `status` or `dateApplied` in a write: like any unknown key,
+they are dropped, so a `PATCH` with only `status` is a 400 (nothing to update).
 
-Once the UI sends `statusHistory` everywhere:
+Data saved before histories is still read:
 
-- the frontend stops sending `status` / `dateApplied`;
-- the backend drops `legacyStatus` from `schemas.ts` and `applyLegacyStatus`;
-- the guest store (`frontend/src/api/localApi.ts`) converts its saved items the same way.
+- Table rows with `status` and `dateApplied` are converted when read (step ids
+  `legacy-applied` / `legacy-status`, `withStatusHistory`). The next history write stores the
+  history and removes the old attributes.
+- The guest store (`frontend/src/api/localApi.ts`) converts its saved items the same way
+  (`legacyHistory`).

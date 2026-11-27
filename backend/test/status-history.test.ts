@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
-  applyLegacyStatus,
   dropRetired,
   historyFrom,
   MAX_STEPS,
@@ -65,7 +64,7 @@ describe('statusHistorySchema', () => {
   })
 })
 
-describe('legacy status', () => {
+describe('reading histories', () => {
   const history = statusHistorySchema.parse([step('Applied', '2026-10-01', 'a'), step('Interview', null, 'b')])
 
   test('historyFrom builds Applied plus the status', () => {
@@ -74,15 +73,6 @@ describe('legacy status', () => {
       { id: 'x', status: 'Applied', date: '2026-10-01' },
       { id: 'y', status: 'Offer', date: null },
     ])
-  })
-
-  test('applyLegacyStatus adds, keeps, replaces and resets', () => {
-    assert.deepEqual(applyLegacyStatus(history, { status: 'Interview' }), history, 'same status is no change')
-    assert.deepEqual(statuses(applyLegacyStatus(history, { status: 'Offer' })), ['Applied', 'Interview', 'Offer'])
-    assert.deepEqual(statuses(applyLegacyStatus(history, { status: 'Applied' })), ['Applied'])
-    const rejected = applyLegacyStatus(history, { status: 'Rejected' })
-    assert.deepEqual(statuses(applyLegacyStatus(rejected, { status: 'Offer' })), ['Applied', 'Interview', 'Offer'])
-    assert.equal(applyLegacyStatus(history, { dateApplied: '2026-09-30' })[0].date, '2026-09-30')
   })
 
   test('summarize reads the current status and the date applied', () => {

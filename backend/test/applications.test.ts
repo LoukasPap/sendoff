@@ -16,11 +16,13 @@ const valid = {
   role: 'Frontend Engineer',
   company: 'Acme',
   salary: 62000,
-  status: 'Applied',
   foundAt: 'LinkedIn',
   notes: 'Phone screen on Friday',
-  dateApplied: '2026-10-28',
+  statusHistory: [{ status: 'Applied', date: '2026-10-28' }],
 }
+
+/** The history with one more step at the end. */
+const plus = (statusHistory: unknown[], status: string) => [...statusHistory, { status, date: null }]
 
 const newId = monotonicFactory()
 
@@ -96,7 +98,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     )
 
     const patched = await call('alice', 'PATCH', `/applications/${app.id}`, {
-      status: 'Interview',
+      statusHistory: plus(app.statusHistory, 'Interview'),
       salary: null,
     })
     assert.equal(patched.status, 200)
@@ -118,7 +120,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     const { id } = await (await call('alice', 'POST', '/applications', valid)).json()
 
     assert.deepEqual(await (await call('bob', 'GET', '/applications')).json(), [])
-    assert.equal((await call('bob', 'PATCH', `/applications/${id}`, { status: 'Offer' })).status, 404)
+    assert.equal((await call('bob', 'PATCH', `/applications/${id}`, { notes: 'Mine now' })).status, 404)
     assert.equal((await call('bob', 'DELETE', `/applications/${id}`)).status, 404)
 
     const [still] = await (await call('alice', 'GET', '/applications')).json()
@@ -129,9 +131,9 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
   test('rejects invalid input with 400', async () => {
     const bad = [
       { ...valid, role: '   ' },
-      { ...valid, status: 'Hired' },
+      { ...valid, statusHistory: [{ status: 'Hired', date: null }] },
       { ...valid, salary: -1 },
-      { ...valid, dateApplied: '2026-13-40' },
+      { ...valid, statusHistory: [{ status: 'Applied', date: '2026-13-40' }] },
       { ...valid, salary: '62000' },
     ]
     for (const body of bad) {
@@ -141,7 +143,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     assert.equal(
       (
         await call('alice', 'PATCH', '/applications/not-an-id', {
-          status: 'Offer',
+          notes: 'Hello',
         })
       ).status,
       400,
@@ -149,31 +151,32 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
   })
 
   describe('status history', () => {
-    const withHistory = (statusHistory: unknown) => {
-      const { status: _status, dateApplied: _date, ...rest } = valid
-      return { ...rest, statusHistory }
-    }
+    const withHistory = (statusHistory: unknown) => ({ ...valid, statusHistory })
 
-    test('legacy fields become a history, and the current status is derived', async () => {
-      const app = await (await call('judy', 'POST', '/applications', valid)).json()
+    test('without a history a new application starts at Applied; the old status fields are ignored', async () => {
+      const { statusHistory: _history, ...fields } = valid
+      const created = await call('judy', 'POST', '/applications', { ...fields, status: 'Offer', dateApplied: '2026-10-28' })
+      assert.equal(created.status, 201)
+      const app = await created.json()
       assert.deepEqual(
         app.statusHistory.map((s: { status: string; date: string | null }) => [s.status, s.date]),
-        [['Applied', '2026-10-28']],
+        [['Applied', null]],
       )
       assert.equal(app.status, 'Applied')
-      assert.equal(app.dateApplied, '2026-10-28')
+      assert.equal(app.dateApplied, null)
 
-      const offer = await (await call('judy', 'PATCH', `/applications/${app.id}`, { status: 'Offer' })).json()
-      assert.deepEqual(
-        offer.statusHistory.map((s: { status: string }) => s.status),
-        ['Applied', 'Offer'],
+      assert.equal(
+        (await call('judy', 'PATCH', `/applications/${app.id}`, { status: 'Offer' })).status,
+        400,
+        'a status alone is nothing to update',
       )
+      const edited = await (await call('judy', 'PATCH', `/applications/${app.id}`, { notes: 'Hi', status: 'Offer' })).json()
+      assert.equal(edited.notes, 'Hi')
+      assert.equal(edited.status, 'Applied')
+
+      const offer = await (await call('judy', 'PATCH', `/applications/${app.id}`, { statusHistory: plus(app.statusHistory, 'Offer') })).json()
       assert.equal(offer.statusHistory[0].id, app.statusHistory[0].id, 'existing steps keep their ids')
       assert.equal(offer.status, 'Offer')
-
-      const accepted = await call('judy', 'PATCH', `/applications/${app.id}`, { status: 'Accepted' })
-      assert.equal(accepted.status, 200, 'Accepted after the Offer is fine')
-      assert.equal((await accepted.json()).status, 'Accepted')
     })
 
     test('create and replace a whole history', async () => {
@@ -225,19 +228,18 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
         assert.equal((await call('judy', 'POST', '/applications', withHistory(statusHistory))).status, 400, label)
         assert.equal((await call('judy', 'PATCH', `/applications/${id}`, { statusHistory })).status, 400, label)
       }
-      // Sent the old way, Accepted without an Offer is refused too.
-      await call('judy', 'PATCH', `/applications/${id}`, { status: 'Rejected' })
-      assert.equal((await call('judy', 'PATCH', `/applications/${id}`, { status: 'Accepted' })).status, 400)
     })
 
     test('a row saved before histories is read as one and converted on the next status write', async () => {
       const id = newId()
+      const { statusHistory: _history, ...fields } = valid
       await client.send(
         new PutCommand({
           TableName: tableName,
           Item: {
-            ...valid,
+            ...fields,
             status: 'Offer',
+            dateApplied: '2026-10-28',
             userId: 'kate',
             id,
             archived: false,
@@ -255,7 +257,7 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
       )
 
       await call('kate', 'PATCH', `/applications/${id}`, { notes: 'Still waiting' })
-      await call('kate', 'PATCH', `/applications/${id}`, { status: 'Negotiation' })
+      await call('kate', 'PATCH', `/applications/${id}`, { statusHistory: plus(old.statusHistory, 'Negotiation') })
       const { Item } = await client.send(new GetCommand({ TableName: tableName, Key: { userId: 'kate', id } }))
       assert.equal('status' in Item!, false)
       assert.equal('dateApplied' in Item!, false)
@@ -288,9 +290,9 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     })
 
     test('importing the same set twice adds nothing and overwrites nothing', async () => {
-      const item = made({ status: 'Applied' })
+      const item = made()
       await call('dave', 'POST', '/applications/import', [item])
-      await call('dave', 'PATCH', `/applications/${item.id}`, { status: 'Offer' })
+      await call('dave', 'PATCH', `/applications/${item.id}`, { statusHistory: plus(item.statusHistory, 'Offer') })
 
       const again = await call('dave', 'POST', '/applications/import', [item, made()])
       assert.deepEqual(await again.json(), { imported: 1, skipped: 1 })
