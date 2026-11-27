@@ -11,6 +11,18 @@ const fields = {
     .string()
     .max(10_000)
     .transform((text) => text.replace(/\r\n/g, '\n').trimEnd()),
+  /** The job posting. Optional: rows saved before it have none. Empty removes it. */
+  url: z.string().trim().max(2000).refine(isLink, 'Enter a link that starts with http:// or https://.').optional(),
+}
+
+function isLink(text: string): boolean {
+  if (text === '') return true
+  try {
+    const { protocol } = new URL(text)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
 }
 
 /** The plain fields of an application, besides its status history. */

@@ -3,12 +3,14 @@ import { pluralise } from '../../lib/format'
 import {
   ACTION_COLUMN_WIDTH,
   COLUMN_WIDTHS,
-  FIELDS,
   FIELD_LABELS,
+  visibleFields,
   type Application,
+  type FieldKey,
   type SortDirection,
   type StatusFilter,
 } from '../../domain/types'
+import type { BoardSettings } from '../../state/boardSettings'
 import { Icon } from '../../ui/Icon'
 import styles from './ApplicationsTable.module.css'
 import { ApplicationRow } from './ApplicationRow'
@@ -33,9 +35,27 @@ export interface ApplicationsListProps {
   onNotice: (notice: RowNotice) => void
   panelId: string
   labelledBy: string
+  /** Which columns show and when a row warns that its status hasn't changed. */
+  board: BoardSettings
 }
 
-/** Desktop: every field in its own column, each cell edited in place. */
+/** The narrowest the Notes column gets; it takes whatever width the other columns leave. */
+const NOTES_MIN_WIDTH = 216
+
+/**
+ * Notes, while shown, has no set width so it takes the spare room. Without it every column has a
+ * set width and the browser spreads the spare room over them in proportion.
+ */
+function columnWidth(field: FieldKey) {
+  return field === 'notes' ? undefined : { width: COLUMN_WIDTHS[field] }
+}
+
+/** Below this width the table scrolls sideways instead of squeezing its columns. */
+function tableMinWidth(fields: readonly FieldKey[]) {
+  return fields.reduce((sum, field) => sum + (field === 'notes' ? NOTES_MIN_WIDTH : COLUMN_WIDTHS[field]), ACTION_COLUMN_WIDTH)
+}
+
+/** Desktop: every shown field in its own column, each cell edited in place. */
 export function ApplicationsTable({
   store,
   rows,
@@ -51,8 +71,11 @@ export function ApplicationsTable({
   onNotice,
   panelId,
   labelledBy,
+  board,
 }: ApplicationsListProps) {
-  const controls = useRowControls(store, panelId, onNotice)
+  const fields = visibleFields(board.hidden)
+  const columns = fields.length + 1
+  const controls = useRowControls(store, panelId, onNotice, { order: fields, staleDays: board.staleDays })
   const { loadState, items } = store
 
   const ariaSort = sortDirection === 'desc' ? 'descending' : 'ascending'
@@ -60,18 +83,24 @@ export function ApplicationsTable({
 
   let body
   if (loadState === 'loading') {
-    body = <LoadingRows />
+    body = <LoadingRows columns={columns} />
   } else if (loadState === 'error') {
-    body = <LoadError onRetry={store.reload} />
+    body = <LoadError columns={columns} onRetry={store.reload} />
   } else if (items.length === 0 && !draftOpen) {
-    body = <EmptyState onAdd={onAdd} />
+    body = <EmptyState columns={columns} onAdd={onAdd} />
   } else if (rows.length === 0 && items.length > 0) {
-    body = <NoResults query={query} status={statusFilter} onClear={onClearFilters} />
+    body = <NoResults columns={columns} query={query} status={statusFilter} onClear={onClearFilters} />
   } else {
     body = rows.map((app) => (
       <Fragment key={app.id}>
         <ApplicationRow {...controls.rowProps(app)} />
-        <RowHistory app={app} controls={controls} layout="row" onSave={(steps, attempt) => store.saveHistory(app.id, steps, attempt)} />
+        <RowHistory
+          app={app}
+          controls={controls}
+          layout="row"
+          columns={columns}
+          onSave={(steps, attempt) => store.saveHistory(app.id, steps, attempt)}
+        />
       </Fragment>
     ))
   }
@@ -94,17 +123,17 @@ export function ApplicationsTable({
         aria-busy={loadState === 'loading' || undefined}
         tabIndex={0}
       >
-        <table className={styles.table}>
+        <table className={styles.table} style={{ minWidth: tableMinWidth(fields) }}>
           <caption className="sr-only">Job applications. Select a cell to edit it.</caption>
           <colgroup>
-            {FIELDS.map((field) => (
-              <col key={field} style={field === 'notes' ? undefined : { width: COLUMN_WIDTHS[field] }} />
+            {fields.map((field) => (
+              <col key={field} style={columnWidth(field)} />
             ))}
             <col style={{ width: ACTION_COLUMN_WIDTH }} />
           </colgroup>
           <thead>
             <tr>
-              {FIELDS.map((field) => (
+              {fields.map((field) => (
                 <th key={field} scope="col" className={styles.th} aria-sort={field === 'dateApplied' ? ariaSort : undefined}>
                   {field === 'dateApplied' ? (
                     <button
@@ -127,7 +156,7 @@ export function ApplicationsTable({
             </tr>
           </thead>
           <tbody>
-            {draftOpen && <DraftRow onCreate={store.createApplication} onCreated={onDraftCreated} onCancel={onDraftCancel} />}
+            {draftOpen && <DraftRow fields={fields} onCreate={store.createApplication} onCreated={onDraftCreated} onCancel={onDraftCancel} />}
             {body}
           </tbody>
         </table>

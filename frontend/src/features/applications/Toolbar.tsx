@@ -1,7 +1,9 @@
-import type { KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { tabId } from '../../lib/ids'
 import { STATUS_FILTERS, type StatusFilter } from '../../domain/types'
+import type { BoardSettings } from '../../state/boardSettings'
 import { Icon } from '../../ui/Icon'
+import { BoardSettingsDialog } from './BoardSettingsDialog'
 import styles from './Toolbar.module.css'
 
 interface ToolbarProps {
@@ -13,9 +15,13 @@ interface ToolbarProps {
   /** True while any cell edit is being persisted. */
   saving: boolean
   panelId: string
+  board: BoardSettings
+  onBoardChange: (next: BoardSettings) => void
 }
 
-export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, saving, panelId }: ToolbarProps) {
+export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, saving, panelId, board, onBoardChange }: ToolbarProps) {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
   function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = STATUS_FILTERS.indexOf(status)
     let next = index
@@ -81,7 +87,28 @@ export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, 
           <Icon name="info" />
           Salaries in EUR / year
         </p>
+        <button
+          type="button"
+          className={styles.settings}
+          aria-label="Board settings"
+          title="Board settings"
+          aria-haspopup="dialog"
+          onClick={() => setSettingsOpen(true)}
+          data-board-settings
+        >
+          <Icon name="settings" />
+        </button>
       </div>
+      {settingsOpen && (
+        <BoardSettingsDialog
+          settings={board}
+          onChange={onBoardChange}
+          onClose={() => {
+            setSettingsOpen(false)
+            document.querySelector<HTMLElement>('[data-board-settings]')?.focus()
+          }}
+        />
+      )}
     </div>
   )
 }

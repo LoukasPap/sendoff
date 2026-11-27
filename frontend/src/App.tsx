@@ -14,6 +14,7 @@ import { describe, pluralise } from './lib/format'
 import { tabId } from './lib/ids'
 import { useAnnounce } from './state/announcer'
 import { useViewport } from './state/viewport'
+import { useBoardSettings } from './state/boardSettings'
 import { useApplications } from './features/applications/useApplications'
 import { FIELD_LABELS, STATUS_FILTERS, type Application, type SortDirection, type StatusFilter } from './domain/types'
 
@@ -23,6 +24,7 @@ export default function App() {
   const store = useApplications()
   const announce = useAnnounce()
   const viewport = useViewport()
+  const [board, setBoard] = useBoardSettings()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('All')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
@@ -143,6 +145,7 @@ export default function App() {
     onNotice: setNotice,
     panelId: PANEL_ID,
     labelledBy: tabId(status),
+    board,
   }
 
   return (
@@ -184,6 +187,8 @@ export default function App() {
             counts={counts}
             saving={Boolean(saving)}
             panelId={PANEL_ID}
+            board={board}
+            onBoardChange={setBoard}
           />
 
           {notice && (

@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { pluralise } from '../../lib/format'
-import { FIELD_LABELS } from '../../domain/types'
+import { FIELD_LABELS, visibleFields } from '../../domain/types'
 import { Icon } from '../../ui/Icon'
 import { ApplicationForm } from './ApplicationForm'
 import type { ApplicationsListProps } from './ApplicationsTable'
@@ -30,8 +30,10 @@ export function StackedApplications({
   onNotice,
   panelId,
   labelledBy,
+  board,
 }: ApplicationsListProps) {
-  const controls = useRowControls(store, panelId, onNotice, STACKED_ORDER)
+  const fields = visibleFields(board.hidden, STACKED_ORDER)
+  const controls = useRowControls(store, panelId, onNotice, { order: fields, staleDays: board.staleDays })
   const draftTitleId = useId()
   const { loadState, items } = store
   const sortLabel = sortDirection === 'desc' ? 'newest first' : 'oldest first'
@@ -106,12 +108,14 @@ export function StackedApplications({
               <span className={styles.identity}>Role / Company</span>
               <span className={styles.statusField}>Status</span>
               <span className={styles.salaryField}>Salary</span>
-              <span className={styles.dateField}>
-                <button type="button" className={table.sortButton} onClick={onToggleSort} aria-label={`Date applied, sorted ${sortLabel}. Reverse the order`}>
-                  {FIELD_LABELS.dateApplied}
-                  <Icon name="sort-down" className={sortDirection === 'asc' ? table.asc : undefined} />
-                </button>
-              </span>
+              {fields.includes('dateApplied') && (
+                <span className={styles.dateField}>
+                  <button type="button" className={table.sortButton} onClick={onToggleSort} aria-label={`Date applied, sorted ${sortLabel}. Reverse the order`}>
+                    {FIELD_LABELS.dateApplied}
+                    <Icon name="sort-down" className={sortDirection === 'asc' ? table.asc : undefined} />
+                  </button>
+                </span>
+              )}
               <span className={styles.actions} />
             </div>
           )}

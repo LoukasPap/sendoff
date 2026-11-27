@@ -208,3 +208,28 @@
   font-size: 12px;
   font-weight: 500;
 }
+
+.link {
+  color: var(--primary-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* An open application whose status hasn't changed for the board's reminder period. */
+.stale {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.stale :global(svg) {
+  flex: none;
+  margin-top: 0.5px;
+}

@@ -51,11 +51,13 @@
   font-size: 12px;
 }
 
+/* Room for the stale warning and the ⋮ button, so the columns line up whether or not a row warns. */
 .actions {
   display: flex;
   flex: none;
   justify-content: flex-end;
-  width: 32px;
+  gap: 4px;
+  width: 68px;
 }
 
 .list {

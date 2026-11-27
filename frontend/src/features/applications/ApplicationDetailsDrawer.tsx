@@ -1,15 +1,18 @@
 import { useId, useState } from 'react'
 import { formatDate } from '../../lib/dates'
-import { formatSalary } from '../../lib/format'
+import { formatSalary, linkLabel, pluralise } from '../../lib/format'
 import { hasDate } from '../../domain/statusHistory'
 import type { Application } from '../../domain/types'
 import { BottomDrawer } from '../../ui/BottomDrawer'
+import { Icon } from '../../ui/Icon'
 import { StatusBadge } from '../status-history/StatusBadge'
 import styles from './ApplicationDetailsDrawer.module.css'
 import type { RowAction } from './useApplications'
 
 interface ApplicationDetailsDrawerProps {
   app: Application
+  /** Days without a status change, once they reach the board's reminder period; otherwise null. */
+  stale: number | null
   /** The archive or delete request in flight for this record, if any. */
   busy?: RowAction
   /** Why the last archive or delete failed. */
@@ -30,6 +33,7 @@ interface ApplicationDetailsDrawerProps {
  */
 export function ApplicationDetailsDrawer({
   app,
+  stale,
   busy,
   error,
   onEdit,
@@ -137,6 +141,12 @@ export function ApplicationDetailsDrawer({
             )
           })}
         </ol>
+        {stale !== null && (
+          <p className={styles.stale}>
+            <Icon name="alert" />
+            No status change in {pluralise(stale, 'day')}. Edit the application to add the next step.
+          </p>
+        )}
       </section>
       <dl className={styles.details}>
         {details.map(([label, value]) => (
@@ -145,6 +155,19 @@ export function ApplicationDetailsDrawer({
             <dd className={`${styles.value} ${value === '—' ? styles.empty : ''}`}>{value}</dd>
           </div>
         ))}
+        <div className={styles.detail}>
+          <dt className={styles.label}>Job posting</dt>
+          <dd className={`${styles.value} ${app.url ? '' : styles.empty}`}>
+            {app.url ? (
+              <a className={styles.link} href={app.url} target="_blank" rel="noopener noreferrer">
+                {linkLabel(app.url)}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            ) : (
+              '—'
+            )}
+          </dd>
+        </div>
         <div className={`${styles.detail} ${styles.notes}`}>
           <dt className={styles.label}>Notes</dt>
           <dd className={`${styles.notesValue} ${app.notes ? '' : styles.empty}`}>{app.notes || 'No notes yet.'}</dd>

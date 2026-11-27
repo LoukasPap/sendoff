@@ -204,3 +204,21 @@ export const DATE_CAPTIONS: Record<Status, string> = {
   Rejected: 'Date of the rejection',
   Accepted: 'Date accepted',
 }
+
+/**
+ * The days since the status last moved: from the latest step date to `today`. Null when the
+ * application has ended (Accepted or Rejected) or no step has a date.
+ */
+export function daysWithoutUpdate(steps: StatusStep[], today: string): number | null {
+  if (steps.length === 0 || isFinal(steps[steps.length - 1].status)) return null
+  const dates = steps.map(stepDate).filter((date): date is string => date !== null)
+  if (dates.length === 0) return null
+  const latest = dates.reduce((a, b) => (a > b ? a : b))
+  return Math.max(0, daysBetween(latest, today))
+}
+
+/** The days without an update, when they reach `staleDays`; otherwise null (no warning). */
+export function staleFor(steps: StatusStep[], staleDays: number, today: string): number | null {
+  const days = daysWithoutUpdate(steps, today)
+  return days !== null && days >= staleDays ? days : null
+}

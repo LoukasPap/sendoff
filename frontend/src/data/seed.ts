@@ -14,6 +14,7 @@ export const seedApplications: Application[] = [
     salary: 145000,
     foundAt: 'Company website',
     notes: 'Portfolio and cover letter submitted.',
+    url: 'https://www.notion.so/careers',
     statusHistory: history('app-1', [['Applied', '2026-10-27']]),
     archived: false,
   },

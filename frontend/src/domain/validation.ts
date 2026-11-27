@@ -48,16 +48,20 @@ export interface DraftInput {
   foundAt: string
   notes: string
   dateApplied: string
+  url: string
 }
+
+/** A field of the add / edit form: every column, and the job link. */
+export type DraftKey = keyof DraftInput
 
 export interface DraftValidation {
   draft: ApplicationDraft | null
-  errors: Partial<Record<FieldKey, string>>
-  firstInvalid: FieldKey | null
+  errors: Partial<Record<DraftKey, string>>
+  firstInvalid: DraftKey | null
 }
 
 export function validateDraft(input: DraftInput, salaryBadInput = false): DraftValidation {
-  const errors: Partial<Record<FieldKey, string>> = {}
+  const errors: Partial<Record<DraftKey, string>> = {}
   const values: Partial<Record<FieldKey, FieldValue>> = {}
 
   for (const field of FIELDS) {
@@ -70,7 +74,10 @@ export function validateDraft(input: DraftInput, salaryBadInput = false): DraftV
     else errors[field] = result.message
   }
 
-  const firstInvalid = FIELDS.find((field) => errors[field]) ?? null
+  const link = validateLink(input.url)
+  if (!link.ok) errors.url = link.message
+
+  const firstInvalid = [...FIELDS, 'url' as const].find((field) => errors[field]) ?? null
   if (firstInvalid) return { draft: null, errors, firstInvalid }
 
   // A new application starts with its Applied step; a later status picked in the draft row
@@ -88,9 +95,23 @@ export function validateDraft(input: DraftInput, salaryBadInput = false): DraftV
       salary: values.salary as number | null,
       foundAt: values.foundAt as string,
       notes: values.notes as string,
+      url: link.ok ? link.value : '',
       statusHistory,
     },
     errors,
     firstInvalid: null,
   }
+}
+
+/** A job link: empty, or an http(s) address. Returns the trimmed value to save. */
+export function validateLink(raw: string): { ok: true; value: string } | { ok: false; message: string } {
+  const text = raw.trim()
+  if (text === '') return { ok: true, value: '' }
+  try {
+    const { protocol } = new URL(text)
+    if (protocol === 'http:' || protocol === 'https:') return { ok: true, value: text }
+  } catch {
+    // Not a URL at all; same message.
+  }
+  return { ok: false, message: 'Enter a link that starts with http:// or https://.' }
 }

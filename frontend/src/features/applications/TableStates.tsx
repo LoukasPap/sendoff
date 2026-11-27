@@ -3,17 +3,21 @@ import type { StatusFilter } from '../../domain/types'
 import { Icon } from '../../ui/Icon'
 import styles from './TableStates.module.css'
 
-const COLUMN_COUNT = 8
-
 /** `row`: a full-width row inside the desktop table. `block`: a plain block for the mobile and tablet lists. */
 type Layout = 'row' | 'block'
 
+/** For the `row` layout: how many columns the table shows. */
+interface RowSpan {
+  columns?: number
+}
+
 const EMPTY_BODY = 'Add the first role you’ve applied to and track it from here. Every application, status and note in one place.'
 
-export function EmptyState({ onAdd, layout = 'row', body = EMPTY_BODY }: { onAdd: () => void; layout?: Layout; body?: string }) {
+export function EmptyState({ onAdd, layout = 'row', body = EMPTY_BODY, columns }: RowSpan & { onAdd: () => void; layout?: Layout; body?: string }) {
   return (
     <Message
       layout={layout}
+      columns={columns}
       icon={<Icon name="briefcase" />}
       title="Your next chapter starts here"
       body={body}
@@ -27,12 +31,13 @@ export function EmptyState({ onAdd, layout = 'row', body = EMPTY_BODY }: { onAdd
   )
 }
 
-export function NoResults({ query, status, onClear, layout = 'row' }: { query: string; status: StatusFilter; onClear: () => void; layout?: Layout }) {
+export function NoResults({ query, status, onClear, layout = 'row', columns }: RowSpan & { query: string; status: StatusFilter; onClear: () => void; layout?: Layout }) {
   const trimmed = query.trim()
   const subject = trimmed ? `“${trimmed}”` : `${status} applications`
   return (
     <Message
       layout={layout}
+      columns={columns}
       icon={<Icon name="search" />}
       title={`No results for ${subject}`}
       body={trimmed && status !== 'All' ? `Nothing in ${status} matches your search.` : 'Try a different search or show every status.'}
@@ -45,10 +50,11 @@ export function NoResults({ query, status, onClear, layout = 'row' }: { query: s
   )
 }
 
-export function LoadError({ onRetry, layout = 'row' }: { onRetry: () => void; layout?: Layout }) {
+export function LoadError({ onRetry, layout = 'row', columns }: RowSpan & { onRetry: () => void; layout?: Layout }) {
   return (
     <Message
       layout={layout}
+      columns={columns}
       icon={<Icon name="info" />}
       title="Couldn’t load your applications"
       body="Check your connection and try again."
@@ -62,12 +68,13 @@ export function LoadError({ onRetry, layout = 'row' }: { onRetry: () => void; la
   )
 }
 
-export function LoadingRows() {
-  const widths = [62, 48, 40, 56, 44, 78, 52, 12]
+export function LoadingRows({ columns }: Required<RowSpan>) {
+  // One bar per shown column; the last column holds the row menu, so its bar stays short.
+  const widths = [62, 48, 40, 56, 44, 78, 52].slice(0, columns - 1).concat(12)
   return (
     <>
       <tr>
-        <td colSpan={COLUMN_COUNT} className={styles.srOnlyRow}>
+        <td colSpan={columns} className={styles.srOnlyRow}>
           <span className="sr-only" role="status">
             Loading applications…
           </span>
@@ -86,7 +93,7 @@ export function LoadingRows() {
   )
 }
 
-interface MessageProps {
+interface MessageProps extends RowSpan {
   layout: Layout
   icon: ReactNode
   title: string
@@ -95,7 +102,7 @@ interface MessageProps {
   alert?: boolean
 }
 
-function Message({ layout, icon, title, body, action, alert }: MessageProps) {
+function Message({ layout, columns, icon, title, body, action, alert }: MessageProps) {
   const content = (
     <div className={`${styles.message} ${layout === 'block' ? styles.block : ''}`} role={alert ? 'alert' : undefined}>
       <span className={styles.iconWrap}>{icon}</span>
@@ -107,7 +114,7 @@ function Message({ layout, icon, title, body, action, alert }: MessageProps) {
   if (layout === 'block') return content
   return (
     <tr>
-      <td colSpan={COLUMN_COUNT} className={styles.messageCell}>
+      <td colSpan={columns} className={styles.messageCell}>
         {content}
       </td>
     </tr>

@@ -1,0 +1,27 @@
+.warning {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+.warning:hover,
+.warning[aria-expanded='true'] {
+  background: var(--warning-bg);
+}
+
+.warning:focus-visible {
+  outline-offset: 0;
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  vertical-align: -3px;
+}
