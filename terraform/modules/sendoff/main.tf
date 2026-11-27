@@ -37,6 +37,18 @@ resource "aws_dynamodb_table" "application_activity" {
 
 }
 
+# One item per user: their board settings (hidden columns, stale-status threshold).
+resource "aws_dynamodb_table" "user_settings" {
+  name         = "user-settings"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "userId"
+
+  attribute {
+    name = "userId"
+    type = "S"
+  }
+}
+
 # Business events. The publisher puts them here; rules decide who gets them.
 resource "aws_cloudwatch_event_bus" "main" {
   name = "sendoff"

@@ -39,11 +39,15 @@ resource "aws_iam_role_policy_attachment" "publisher_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# API: the four table operations repository.ts uses, and publishing events.
+# API: the table operations repository.ts and settings.ts use.
 data "aws_iam_policy_document" "api" {
   statement {
     actions   = ["dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
     resources = [module.sendoff.applications_table_arn]
+  }
+  statement {
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+    resources = [module.sendoff.settings_table_arn]
   }
 }
 

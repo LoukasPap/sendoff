@@ -39,6 +39,14 @@ output "activity_table_arn" {
   value = aws_dynamodb_table.application_activity.arn
 }
 
+output "settings_table_name" {
+  value = aws_dynamodb_table.user_settings.name
+}
+
+output "settings_table_arn" {
+  value = aws_dynamodb_table.user_settings.arn
+}
+
 output "queue_arn" {
   value = aws_sqs_queue.events.arn
 }

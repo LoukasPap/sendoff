@@ -7,6 +7,7 @@ import { buildApp } from '../src/build-app.ts'
 import { loadConfig } from '../src/config.ts'
 import { decodeTime, monotonicFactory } from 'ulid'
 import { createApplicationRepository, createDocumentClient } from '../src/repository.ts'
+import { createSettingsRepository } from '../src/settings.ts'
 
 // Needs a DynamoDB endpoint, e.g. DYNAMODB_ENDPOINT=http://localhost:8765 npm test
 const endpoint = process.env.DYNAMODB_ENDPOINT
@@ -52,7 +53,8 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
         ],
       }),
     )
-    server = buildApp(config, createApplicationRepository(client, tableName)).listen(0)
+    const settings = createSettingsRepository(client, 'unused-settings')
+    server = buildApp(config, createApplicationRepository(client, tableName), settings).listen(0)
     base = `http://localhost:${(server.address() as AddressInfo).port}`
   })
 
