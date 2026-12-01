@@ -29,3 +29,10 @@ variable "groq_api_key_version" {
   type    = number
   default = 1
 }
+
+# The AI image to deploy: CI passes the tag it just pushed (the commit). Left unset, a local apply keeps
+# the most recently pushed image.
+variable "ai_image_tag" {
+  type    = string
+  default = null
+}
