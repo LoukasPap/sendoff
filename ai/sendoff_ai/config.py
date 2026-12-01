@@ -1,8 +1,10 @@
 from functools import lru_cache
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+LlmProvider = Literal['groq', 'openai-compatible']
 
 
 class Settings(BaseSettings):
@@ -15,12 +17,34 @@ class Settings(BaseSettings):
     # Browser origins allowed to call the service, comma-separated. Defaults to the Vite dev server.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ['http://localhost:5173']
 
+    # Which LLM server to call. Both speak the OpenAI chat API; see llm.py for Groq's URL and default models.
+    # `openai-compatible` is any other such server (vLLM, Ollama, Cloudflare Workers AI, …).
+    LLM_PROVIDER: LlmProvider = 'groq'
+    # Required for `openai-compatible`; overrides Groq's URL otherwise.
+    LLM_BASE_URL: str | None = None
+    # Required for `groq`. A local server such as Ollama needs none.
+    LLM_API_KEY: SecretStr | None = None
+    # Override the provider's default models: `large` extracts, matches and drafts; `fast` triages.
+    LLM_MODEL: str | None = None
+    LLM_FAST_MODEL: str | None = None
+    # Caps on every call, so a slow or rambling model can't hold a request or burn through a quota.
+    LLM_MAX_TOKENS: int = 1024
+    LLM_TIMEOUT_SECONDS: float = 20
+
     @field_validator('CORS_ORIGINS', mode='before')
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(',') if origin.strip()]
         return value
+
+    @model_validator(mode='after')
+    def _check_llm(self) -> Self:
+        if self.LLM_PROVIDER == 'groq' and not self.LLM_API_KEY:
+            raise ValueError('LLM_API_KEY is required when LLM_PROVIDER=groq')
+        if self.LLM_PROVIDER == 'openai-compatible' and not (self.LLM_BASE_URL and self.LLM_MODEL):
+            raise ValueError('LLM_BASE_URL and LLM_MODEL are required when LLM_PROVIDER=openai-compatible')
+        return self
 
 
 @lru_cache

@@ -5,6 +5,7 @@ description = "Sendoff's AI service: job-link autofill, follow-up drafts and Gma
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi>=0.165.0",
+    "langchain-openai>=1.8.5",
     "mangum>=0.22.0",
     "pydantic-settings>=2.16.3",
 ]
@@ -28,6 +29,10 @@ target-version = "py313"
 [tool.ruff.lint]
 # Defaults plus: import order, pyupgrade, bugbear, simplify, naming, and print statements.
 extend-select = ["I", "UP", "B", "SIM", "N", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+# A command-line tool: printing is its output.
+"sendoff_ai/llm_check.py" = ["T20"]
 
 [tool.ruff.format]
 quote-style = "single"
