@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str | None = None
     # Required for `groq`. A local server such as Ollama needs none.
     LLM_API_KEY: SecretStr | None = None
+    # On AWS: the SSM parameter holding the key. Read once at startup when LLM_API_KEY isn't set.
+    LLM_API_KEY_PARAMETER: str | None = None
     # Override the provider's default models: `large` extracts, matches and drafts; `fast` triages.
     LLM_MODEL: str | None = None
     LLM_FAST_MODEL: str | None = None
@@ -54,11 +56,22 @@ class Settings(BaseSettings):
 
     @model_validator(mode='after')
     def _check_llm(self) -> Self:
+        if not self.LLM_API_KEY and self.LLM_API_KEY_PARAMETER:
+            self.LLM_API_KEY = SecretStr(read_secret_parameter(self.LLM_API_KEY_PARAMETER))
         if self.LLM_PROVIDER == 'groq' and not self.LLM_API_KEY:
             raise ValueError('LLM_API_KEY is required when LLM_PROVIDER=groq')
         if self.LLM_PROVIDER == 'openai-compatible' and not (self.LLM_BASE_URL and self.LLM_MODEL):
             raise ValueError('LLM_BASE_URL and LLM_MODEL are required when LLM_PROVIDER=openai-compatible')
         return self
+
+
+def read_secret_parameter(name: str) -> str:
+    """A SecureString from SSM Parameter Store, decrypted. The Lambda's role may read only its own parameters."""
+    # Imported here: only the deployed service reads parameters, and boto3 is slow to import.
+    import boto3
+
+    response = boto3.client('ssm').get_parameter(Name=name, WithDecryption=True)
+    return response['Parameter']['Value']
 
 
 @lru_cache

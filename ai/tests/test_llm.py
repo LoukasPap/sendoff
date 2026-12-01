@@ -2,6 +2,7 @@ import pytest
 from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
 
+from sendoff_ai import config
 from sendoff_ai.config import Settings
 from sendoff_ai.llm import chat_model
 
@@ -60,3 +61,21 @@ def test_calls_are_capped_and_repeatable_by_default() -> None:
 
 def test_the_key_never_appears_in_settings_output() -> None:
     assert 'gsk_secret' not in repr(settings(LLM_API_KEY='gsk_secret'))
+
+
+def test_the_key_is_read_from_ssm_when_not_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    reads: list[str] = []
+
+    def fake_read(name: str) -> str:
+        reads.append(name)
+        return 'gsk_from_ssm'
+
+    monkeypatch.setattr(config, 'read_secret_parameter', fake_read)
+
+    from_ssm = settings(LLM_API_KEY=None, LLM_API_KEY_PARAMETER='/sendoff/groq-api-key')
+    assert from_ssm.LLM_API_KEY.get_secret_value() == 'gsk_from_ssm'
+    assert reads == ['/sendoff/groq-api-key']
+
+    # A key set directly wins, and SSM isn't called at all.
+    settings(LLM_API_KEY='gsk_direct', LLM_API_KEY_PARAMETER='/sendoff/groq-api-key')
+    assert reads == ['/sendoff/groq-api-key']

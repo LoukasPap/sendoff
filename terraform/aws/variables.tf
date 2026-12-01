@@ -16,3 +16,16 @@ variable "alert_email" {
   type      = string
   sensitive = true
 }
+# The AI service's Groq API key (console.groq.com). Ephemeral: Terraform passes it to SSM without ever
+# writing it to the state file. In CI it comes from the GROQ_API_KEY secret.
+variable "groq_api_key" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+# Bump to send a new groq_api_key to SSM. A write-only value isn't stored, so Terraform can't see it change.
+variable "groq_api_key_version" {
+  type    = number
+  default = 1
+}
