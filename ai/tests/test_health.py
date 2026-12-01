@@ -32,7 +32,11 @@ def test_cors_allows_the_configured_origin_only() -> None:
 
 def test_docs_are_hidden_in_production() -> None:
     assert client(ENV='development').get('/ai/docs').status_code == 200
-    assert client(ENV='production').get('/ai/docs').status_code == 404
+    # Production refuses dev auth, so this one checks real tokens (never called here).
+    production = client(
+        ENV='production', AUTH_MODE='cognito', COGNITO_USER_POOL_ID='eu-central-1_X', COGNITO_CLIENT_ID='c'
+    )
+    assert production.get('/ai/docs').status_code == 404
 
 
 def test_lambda_handler_serves_an_api_gateway_event() -> None:

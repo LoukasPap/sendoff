@@ -13,7 +13,7 @@ uv sync
 uv run uvicorn sendoff_ai.app:app --reload --port 3002
 ```
 
-Then try `http://localhost:3002/ai/health`. The interactive docs are at `/ai/docs` (not served in production).
+Locally `AUTH_MODE=dev` trusts an `x-dev-user-id` header instead of a real sign-in, like the Node API. Every route except `/ai/health` needs it. Then try `http://localhost:3002/ai/health`. The interactive docs are at `/ai/docs` (not served in production).
 
 ## The LLM
 
@@ -48,6 +48,8 @@ The tests never call a real model.
 ```
 sendoff_ai/
   app.py          FastAPI app and routes
+  auth.py         who is calling: Cognito access tokens, or x-dev-user-id with AUTH_MODE=dev
+  errors.py       JSON errors in the Node API's shape
   config.py       settings from the environment
   llm.py          the chat model for each tier, from the provider settings
   llm_check.py    command-line check of the configured model

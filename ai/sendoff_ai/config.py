@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     # Browser origins allowed to call the service, comma-separated. Defaults to the Vite dev server.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ['http://localhost:5173']
 
+    # `cognito` verifies real Cognito access tokens. `dev` trusts an `x-dev-user-id` header (never in production).
+    AUTH_MODE: Literal['cognito', 'dev'] = 'cognito'
+    # The same user pool and app client as the Node API, so one sign-in works for both.
+    COGNITO_USER_POOL_ID: str | None = None
+    COGNITO_CLIENT_ID: str | None = None
+
     # Which LLM server to call. Both speak the OpenAI chat API; see llm.py for Groq's URL and default models.
     # `openai-compatible` is any other such server (vLLM, Ollama, Cloudflare Workers AI, …).
     LLM_PROVIDER: LlmProvider = 'groq'
@@ -37,6 +43,14 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(',') if origin.strip()]
         return value
+
+    @model_validator(mode='after')
+    def _check_auth(self) -> Self:
+        if self.AUTH_MODE == 'dev' and self.ENV == 'production':
+            raise ValueError('AUTH_MODE=dev is not allowed in production')
+        if self.AUTH_MODE == 'cognito' and not (self.COGNITO_USER_POOL_ID and self.COGNITO_CLIENT_ID):
+            raise ValueError('COGNITO_USER_POOL_ID and COGNITO_CLIENT_ID are required when AUTH_MODE=cognito')
+        return self
 
     @model_validator(mode='after')
     def _check_llm(self) -> Self:
