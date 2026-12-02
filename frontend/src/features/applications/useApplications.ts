@@ -3,7 +3,7 @@ import { api } from '../../api'
 import { hasTokens } from '../../api/auth'
 import { discardGuestApplications, guestApplicationCount, importGuestApplications } from '../../api/importGuest'
 import { withAppliedDate } from '../../domain/statusHistory'
-import type { Application, ApplicationDraft, FieldKey, FieldValue, StatusStep } from '../../domain/types'
+import type { Application, ApplicationDraft, FieldKey, FieldValue, SalaryRange, StatusStep } from '../../domain/types'
 
 export type LoadState = 'loading' | 'error' | 'ready'
 
@@ -153,11 +153,14 @@ export function useApplications() {
       try {
         const current = itemsRef.current.find((app) => app.id === id)
         if (!current) throw new Error('Unknown application')
-        // The date applied is the Applied step's date; the status is edited as a whole history.
+        // The date applied is the Applied step's date; the status is edited as a whole history;
+        // a salary goes as both ends in one request, so the range changes together.
         const patch: Partial<ApplicationDraft> =
           field === 'dateApplied'
             ? { statusHistory: withAppliedDate(current.statusHistory, value as string | null) }
-            : { [field]: value }
+            : field === 'salary'
+              ? (value as SalaryRange)
+              : { [field]: value }
         const updated = await api.update(id, patch, attempt)
         setItems((prev) => prev.map((app) => (app.id === id ? updated : app)))
         updatePending((prev) => without(prev, key))
@@ -240,7 +243,8 @@ export function useApplications() {
     async (id: string, patch: Partial<ApplicationDraft>, attempt: number): Promise<Application> => {
       const updated = await api.update(id, patch, attempt)
       setItems((prev) => prev.map((app) => (app.id === id ? updated : app)))
-      const fields = Object.keys(patch)
+      // The salary column is saved as `salary` and `salaryMax` together.
+      const fields = Object.keys(patch).map((key) => (key === 'salaryMax' ? 'salary' : key))
       updatePending((prev) =>
         Object.fromEntries(Object.entries(prev).filter(([, edit]) => edit.id !== id || !fields.includes(edit.field))),
       )

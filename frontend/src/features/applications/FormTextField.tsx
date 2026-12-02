@@ -1,18 +1,17 @@
 import { FIELD_LABELS, type FieldKey } from '../../domain/types'
 import styles from './ApplicationForm.module.css'
 
-export type TextField = Exclude<FieldKey, 'status' | 'dateApplied'> | 'url'
+/** The salary has its own inputs, see SalaryRangeInputs. */
+export type TextField = Exclude<FieldKey, 'status' | 'dateApplied' | 'salary'> | 'url'
 
 const LABELS: Record<TextField, string> = {
   ...FIELD_LABELS,
-  salary: 'Salary · EUR / year',
   url: 'Job link',
 }
 
 const PLACEHOLDERS: Record<TextField, string> = {
   role: 'e.g. Product Designer',
   company: 'e.g. Notion',
-  salary: 'Yearly salary in €',
   foundAt: 'Where you found it',
   notes: 'Anything worth remembering',
   url: 'https://',
@@ -61,7 +60,7 @@ export function FormTextField({ field, id, value, error, showRequired, edited, r
         <input
           {...common}
           type={field === 'url' ? 'url' : 'text'}
-          inputMode={field === 'salary' ? 'decimal' : field === 'url' ? 'url' : 'text'}
+          inputMode={field === 'url' ? 'url' : 'text'}
           autoComplete="off"
           onChange={(event) => onChange(event.target.value)}
         />

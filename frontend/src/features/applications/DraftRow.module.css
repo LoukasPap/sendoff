@@ -53,11 +53,6 @@
   text-align: left;
 }
 
-.error {
-  margin-top: 6px;
-  color: var(--danger);
-  font-size: 12px;
-}
 
 .actions {
   padding: 4px 8px 12px !important;

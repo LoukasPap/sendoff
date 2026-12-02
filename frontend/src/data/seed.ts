@@ -12,6 +12,7 @@ export const seedApplications: Application[] = [
     role: 'Product Designer',
     company: 'Notion',
     salary: 145000,
+    salaryMax: null,
     foundAt: 'Company website',
     notes: 'Portfolio and cover letter submitted.',
     url: 'https://www.notion.so/careers',
@@ -23,6 +24,7 @@ export const seedApplications: Application[] = [
     role: 'Senior Product Designer',
     company: 'Figma',
     salary: 170000,
+    salaryMax: 190000,
     foundAt: 'Referral',
     notes: 'Portfolio review with Maya on Oct 30.',
     statusHistory: history('app-2', [
@@ -36,6 +38,7 @@ export const seedApplications: Application[] = [
     role: 'Design Engineer',
     company: 'Vercel',
     salary: 160000,
+    salaryMax: null,
     foundAt: 'LinkedIn',
     notes: 'Emphasized React and prototyping work.',
     statusHistory: history('app-3', [['Applied', '2026-10-23']]),
@@ -46,6 +49,7 @@ export const seedApplications: Application[] = [
     role: 'Product Designer',
     company: 'Ramp',
     salary: 155000,
+    salaryMax: 165000,
     foundAt: 'Wellfound',
     notes: 'Review offer; respond by Nov 2.',
     statusHistory: history('app-4', [
@@ -61,6 +65,7 @@ export const seedApplications: Application[] = [
     role: 'UX Designer',
     company: 'Spotify',
     salary: 135000,
+    salaryMax: null,
     foundAt: 'Company website',
     notes: 'Team moved ahead with another candidate.',
     statusHistory: history('app-5', [
@@ -75,6 +80,7 @@ export const seedApplications: Application[] = [
     role: 'Senior Product Designer',
     company: 'Stripe',
     salary: 175000,
+    salaryMax: null,
     foundAt: 'Referral',
     notes: 'Prepare a payments case study.',
     statusHistory: history('app-6', [
@@ -88,6 +94,7 @@ export const seedApplications: Application[] = [
     role: 'Product Designer',
     company: 'Webflow',
     salary: 140000,
+    salaryMax: null,
     foundAt: 'LinkedIn',
     notes: 'Interested in the core editor team.',
     statusHistory: history('app-7', [
@@ -105,6 +112,7 @@ export const seedApplications: Application[] = [
     role: 'Interaction Designer',
     company: 'Dropbox',
     salary: 150000,
+    salaryMax: null,
     foundAt: 'Company website',
     notes: 'Keep in touch for future openings.',
     statusHistory: history('app-8', [

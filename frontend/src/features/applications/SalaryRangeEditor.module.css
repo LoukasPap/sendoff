@@ -1,0 +1,31 @@
+/*
+ * Desktop: the 220 x 60 cell from the design, floating over the table so the column and the row
+ * keep their size. Two 81px inputs fit its 188px of content.
+ */
+.editor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 220px;
+  height: 60px;
+  padding: 0 14px;
+  border: 2px solid var(--primary);
+  background: var(--surface);
+}
+
+/* Tablet: the inputs (77px each, 180px in all) float over the row's salary field and what follows it. */
+.compact {
+  top: 50%;
+  left: -6px;
+  width: 192px;
+  height: auto;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  transform: translateY(-50%);
+}

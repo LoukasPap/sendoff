@@ -12,9 +12,10 @@ import { Icon } from '../../ui/Icon'
 import { StatusSelect } from '../status-history/StatusSelect'
 import styles from './ApplicationForm.module.css'
 import { FormTextField, type TextField } from './FormTextField'
+import { SalaryRangeInputs } from './SalaryRangeInputs'
 
 /** The text fields an edit can change. Status and date applied come from the status history. */
-const EDITABLE: TextField[] = ['role', 'company', 'salary', 'foundAt', 'notes', 'url']
+const EDITABLE: TextField[] = ['role', 'company', 'foundAt', 'notes', 'url']
 
 const draftSelector = (field: DraftKey) => `[data-draft="${field}"]`
 
@@ -51,13 +52,14 @@ interface ApplicationFormProps {
 
 function toInput(app: Application | undefined): DraftInput {
   if (!app) {
-    return { role: '', company: '', salary: '', status: 'Applied', foundAt: '', notes: '', dateApplied: todayISO(), url: '' }
+    return { role: '', company: '', salary: '', salaryMax: '', status: 'Applied', foundAt: '', notes: '', dateApplied: todayISO(), url: '' }
   }
   // An edit never sends the status history, so status and date only need to pass validation.
   return {
     role: app.role,
     company: app.company,
     salary: toInputValue(app.salary),
+    salaryMax: toInputValue(app.salaryMax),
     status: 'Applied',
     foundAt: app.foundAt,
     notes: app.notes,
@@ -88,7 +90,7 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
   const submitting = saving !== null
 
   const changed = (field: DraftKey) => input[field] !== initial[field]
-  const dirty = FIELDS.some(changed) || changed('url') || Boolean(history?.dirty)
+  const dirty = FIELDS.some(changed) || changed('salaryMax') || changed('url') || Boolean(history?.dirty)
 
   function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
     setInput((prev) => ({ ...prev, [field]: value }))
@@ -129,6 +131,12 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
     if (app) {
       fields = EDITABLE.filter((field) => !sameValue(draft[field], app[field]))
       patch = Object.fromEntries(fields.map((field) => [field, draft[field as TextField]])) as Partial<ApplicationDraft>
+      // The salary goes as both ends, so the range changes together.
+      if (draft.salary !== app.salary || draft.salaryMax !== app.salaryMax) {
+        fields.unshift('salary')
+        patch.salary = draft.salary
+        patch.salaryMax = draft.salaryMax
+      }
       if (steps) {
         fields.push('status')
         patch.statusHistory = steps
@@ -175,7 +183,7 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
   const savingLine =
     saving && app
       ? saving.length === 1
-        ? `Saving ${saving[0] === 'url' ? 'job link' : FIELD_LABELS[saving[0]].toLowerCase()} for ${describe(app)}…`
+        ? `Saving ${saving[0] === 'url' ? 'job link' : FIELD_LABELS[saving[0] === 'salaryMax' ? 'salary' : saving[0]].toLowerCase()} for ${describe(app)}…`
         : `Saving ${pluralise(saving.length, 'change')} for ${describe(app)}…`
       : null
 
@@ -183,7 +191,25 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
     <form id={formId} className={`${styles.form} ${styles[layout]}`} noValidate onSubmit={(event) => void submit(event)} aria-busy={submitting || undefined}>
       {textField('role')}
       {textField('company')}
-      {textField('salary')}
+      <div className={styles.field}>
+        <span className={styles.label}>Salary · EUR / year</span>
+        <SalaryRangeInputs
+          size={layout}
+          min={input.salary}
+          max={input.salaryMax}
+          idPrefix={`${formId}-salary`}
+          subject={subject}
+          errors={{ salary: errors.salary, salaryMax: errors.salaryMax }}
+          edited={editing ? { salary: changed('salary'), salaryMax: changed('salaryMax') } : undefined}
+          readOnly={submitting}
+          dataDraft
+          onChange={(end, value) => {
+            update(end, value)
+            // The maximum is checked against the minimum, so an edit to either clears both messages.
+            setErrors(({ salary: _min, salaryMax: _max, ...rest }) => rest)
+          }}
+        />
+      </div>
       {!editing && (
         <div className={styles.field}>
           <span className={styles.label}>Status</span>

@@ -5,6 +5,7 @@ import { monotonicFactory } from 'ulid'
 import { parseBoardSettings } from '../domain/boardSettings'
 import { assignIds, dropRetired, historyProblem, legacyHistory, withDerived } from '../domain/statusHistory'
 import type { Application, ApplicationDraft, Status } from '../domain/types'
+import { checkedSalary } from './checkedSalary'
 import { ApiError, type Api } from './types'
 
 const STORAGE_KEY = 'sendoff.applications'
@@ -26,6 +27,8 @@ function fromStored(raw: any): Application {
   const { status, dateApplied, statusHistory, ...rest } = raw as Stored & { status?: Status; dateApplied?: string | null }
   return withDerived({
     ...rest,
+    // Saved before salary ranges: a single value.
+    salaryMax: rest.salaryMax ?? null,
     statusHistory: Array.isArray(statusHistory) ? dropRetired(statusHistory) : legacyHistory(status, dateApplied),
   })
 }
@@ -79,7 +82,7 @@ function change(id: string, patch: Partial<Application>): Application {
   const applications = read()
   const current = applications.find((a) => a.id === id)
   if (!current) throw new ApiError('This application no longer exists.', 404)
-  const updated = withDerived({ ...current, ...patch })
+  const updated = withDerived({ ...current, ...checkedSalary(current, patch) })
   write(applications.map((a) => (a.id === id ? updated : a)))
   return updated
 }
@@ -92,7 +95,8 @@ export const localApi: Api = {
   },
 
   async create(draft: ApplicationDraft) {
-    const created = withDerived({ ...draft, ...checkedHistory(draft), id: newId(), archived: false }) as Application
+    const checked = checkedSalary({ salary: null, salaryMax: null }, draft)
+    const created = withDerived({ ...draft, ...checkedHistory(draft), ...checked, id: newId(), archived: false }) as Application
     write([...read(), created])
     return created
   },

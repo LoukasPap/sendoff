@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { cellKey } from '../../lib/focus'
-import { describe, displayValue, toInputValue } from '../../lib/format'
+import { describe, displayValue, fieldValue, toInputValue } from '../../lib/format'
 import type { PendingEdit } from './useApplications'
-import { FIELD_LABELS, type Application, type FieldKey, type FieldValue } from '../../domain/types'
+import { FIELD_LABELS, type Application, type FieldKey, type FieldValue, type SalaryRange } from '../../domain/types'
 import { DateAppliedNote } from './DateAppliedNote'
 import styles from './EditableCell.module.css'
 import { InlineEditor, type EditorExit } from './InlineEditor'
 import { NotesEditor } from './NotesEditor'
+import { SalaryRangeEditor } from './SalaryRangeEditor'
 import { SaveFeedback } from './SaveFeedback'
 import { Icon } from '../../ui/Icon'
 
@@ -53,18 +54,29 @@ export function EditableCell({
   const label = FIELD_LABELS[field]
   const saving = pending?.phase === 'saving'
   const failed = pending?.phase === 'error'
-  const current: FieldValue = pending ? pending.value : (app[field] as FieldValue)
-  const shown = pending ? ({ ...app, [field]: pending.value } as Application) : app
+  const current: FieldValue = pending ? pending.value : fieldValue(app, field)
+  // A pending salary holds both ends; any other field holds the one value.
+  const shown = pending ? ({ ...app, ...(field === 'salary' ? (pending.value as SalaryRange) : { [field]: pending.value }) } as Application) : app
   const text = displayValue(shown, field)
   const target = describe(app)
   const cellAttr = { 'data-cell': cellKey(app.id, field) }
 
   let body
-  if (editing && field !== 'dateApplied' && field !== 'notes') {
+  if (editing && field === 'salary') {
+    body = (
+      <SalaryRangeEditor
+        initialValue={current as SalaryRange}
+        subject={target}
+        compact={variant === 'stacked'}
+        onCommit={onCommit}
+        onCancel={() => onCancel(true)}
+      />
+    )
+  } else if (editing && field !== 'dateApplied' && field !== 'notes' && field !== 'salary') {
     body = (
       <InlineEditor
         field={field}
-        initialValue={toInputValue(current)}
+        initialValue={toInputValue(current as string | number | null)}
         label={`${label}, ${target}`}
         compact={variant === 'stacked'}
         onCommit={onCommit}
@@ -97,7 +109,7 @@ export function EditableCell({
         {editing && field === 'notes' && anchor && (
           <NotesEditor
             anchor={anchor}
-            initialValue={toInputValue(current)}
+            initialValue={toInputValue(current as string | number | null)}
             label={`${label}, ${target}`}
             onCommit={onCommit}
             onCancel={() => onCancel(true)}

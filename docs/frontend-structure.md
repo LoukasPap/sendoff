@@ -6,7 +6,7 @@ Each layer may import from the layers above it in this table, never from the one
 
 | Folder | What goes here | May import |
 | --- | --- | --- |
-| `domain/` | Types and rules of the app, with no React: `types`, `statusHistory`, `filters`, `validation`, `boardSettings` | `lib/` |
+| `domain/` | Types and rules of the app, with no React: `types`, `statusHistory`, `filters`, `validation`, `salary`, `boardSettings` | `lib/` |
 | `lib/` | Small helpers: `dates`, `focus`, `focusTrap`, `format`, `ids` | `domain/` types only |
 | `data/` | Demo and seed data | `domain/`, `lib/` |
 | `api/` | Talking to the backend, plus the local and mock versions of it | `domain/`, `lib/`, `data/` |
@@ -43,6 +43,8 @@ desktop, the stacked list on tablet, the cards and drawers on mobile.
 | `ApplicationForm.tsx`, `FormTextField.tsx` | The add and edit form fields, shared by the tablet card and the mobile drawer |
 | `useRowControls.ts`, `RowExtras.tsx` | Shared by desktop and tablet: cell editing, the open history, the row menu, and the history panel and confirm dialogs under the rows |
 | `EditableCell.tsx`, `InlineEditor.tsx`, `NotesEditor.tsx`, `SaveFeedback.tsx`, `DateAppliedNote.tsx` | Editing one cell |
+| `SalaryRangeInputs.tsx`, `SalaryRangeEditor.tsx` | The salary is a minimum and an optional maximum. The inputs are shared by the add row, the add and edit form and the cell editor, which edits both ends of one cell |
+| `FloatingError.tsx` | An error message drawn on the page under an input, so it holds no space and the table can't clip it. Used by the add row and the salary editors |
 | `DraftRow.tsx` | Desktop: the row for adding a new application |
 | `RowActions.tsx` | The ⋯ menu on each row: open, add or edit the job link, archive, delete |
 | `JobLinkDialog.tsx` | Adds, changes or removes the link to the job posting |
