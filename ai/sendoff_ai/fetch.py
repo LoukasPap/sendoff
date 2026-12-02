@@ -1,0 +1,166 @@
+"""Fetches a job posting's page from a link the user gave, without letting that link reach anything private.
+
+Anyone signed in can send any URL, so the fetch is the dangerous part of autofill (SSRF). Inside the Lambda,
+127.0.0.1 is the Lambda runtime API, and other private addresses could be anyone's network. So:
+- only http(s), on the standard ports;
+- every address the host resolves to must be public, checked again on every redirect;
+- the connection goes to the address that was checked, so DNS can't answer differently the second time;
+- a deadline and a size cap, so a slow or huge page can't hold the request.
+"""
+
+import codecs
+import ipaddress
+import socket
+import time
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import Literal
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+
+MAX_BYTES = 2 * 1024 * 1024
+TIMEOUT_SECONDS = 10.0
+MAX_REDIRECTS = 5
+PORTS = {'http': 80, 'https': 443}
+HTML_TYPES = ('text/html', 'application/xhtml+xml')
+# Some job boards refuse requests that don't look like a browser. This says what it is, and nothing about the user.
+USER_AGENT = 'Mozilla/5.0 (compatible; SendoffBot/0.1; job-link autofill)'
+
+FetchErrorReason = Literal['invalid_url', 'blocked', 'unreachable', 'http_error', 'not_html', 'too_large', 'too_slow']
+
+
+class FetchError(Exception):
+    """Why a page couldn't be fetched. `reason` is for code and logs, the message is safe to show the user."""
+
+    def __init__(self, reason: FetchErrorReason, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.message = message
+
+
+@dataclass(frozen=True)
+class Page:
+    url: str  # after redirects
+    html: str
+
+
+Resolver = Callable[[str, int], Iterable[str]]
+
+
+def resolve(host: str, port: int) -> list[str]:
+    """Every address the host resolves to, IPv4 and IPv6."""
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(str(info[4][0]) for info in infos))
+
+
+def is_public(address: str) -> bool:
+    ip = ipaddress.ip_address(address)
+    # ::ffff:127.0.0.1 is 127.0.0.1; judge the IPv4 address inside.
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    # is_global is False for private, loopback, link-local (incl. 169.254.169.254), shared and reserved ranges.
+    return ip.is_global and not ip.is_multicast
+
+
+def fetch_page(url: str, *, resolver: Resolver = resolve, transport: httpx.BaseTransport | None = None) -> Page:
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    # A new client per fetch: connections are made to checked addresses, and must not be reused for another host.
+    with httpx.Client(transport=transport, timeout=TIMEOUT_SECONDS, follow_redirects=False) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            request = _pinned_request(client, url, resolver)
+            try:
+                response = client.send(request, stream=True)
+            except httpx.TimeoutException as error:
+                raise FetchError('too_slow', 'The page took too long to answer.') from error
+            except httpx.HTTPError as error:
+                raise FetchError('unreachable', 'Couldn’t reach that page.') from error
+
+            try:
+                if response.is_redirect:
+                    location = response.headers.get('location')
+                    if not location:
+                        raise FetchError('http_error', 'The page redirected nowhere.')
+                    url = urljoin(url, location)
+                    continue
+                return Page(url=url, html=_read_html(response, deadline))
+            finally:
+                response.close()
+
+    raise FetchError('unreachable', 'The page redirected too many times.')
+
+
+def _pinned_request(client: httpx.Client, url: str, resolver: Resolver) -> httpx.Request:
+    """A request for `url` that connects to a checked public address, while still presenting the real host name."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError as error:
+        raise FetchError('invalid_url', 'That doesn’t look like a link.') from error
+
+    scheme, host = parts.scheme.lower(), parts.hostname
+    if scheme not in PORTS or not host:
+        raise FetchError('invalid_url', 'Only http:// and https:// links can be read.')
+    if parts.username or parts.password:
+        raise FetchError('invalid_url', 'Links with a user name or password can’t be read.')
+    if port is not None and port != PORTS[scheme]:
+        raise FetchError('blocked', 'Only links on the standard web ports can be read.')
+
+    try:
+        addresses = list(resolver(host, PORTS[scheme]))
+    except (OSError, UnicodeError) as error:
+        raise FetchError('unreachable', 'Couldn’t find that site.') from error
+    if not addresses:
+        raise FetchError('unreachable', 'Couldn’t find that site.')
+    # All of them, not just the first: otherwise a host could list one public and one private address.
+    if not all(is_public(address) for address in addresses):
+        raise FetchError('blocked', 'That link points to a private address, so it can’t be read.')
+
+    pinned = httpx.URL(url).copy_with(host=addresses[0])
+    headers = {
+        'Host': host if port is None else f'{host}:{port}',
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+        'Accept-Language': 'en;q=0.9,*;q=0.5',
+    }
+    # sni_hostname makes TLS ask for, and verify the certificate of, the real host instead of the address.
+    return client.build_request('GET', pinned, headers=headers, extensions={'sni_hostname': host})
+
+
+def _read_html(response: httpx.Response, deadline: float) -> str:
+    if response.status_code >= 400:
+        raise FetchError('http_error', f'The site answered with an error ({response.status_code}).')
+
+    content_type = response.headers.get('content-type', '').split(';')[0].strip().lower()
+    if content_type and content_type not in HTML_TYPES:
+        raise FetchError('not_html', 'That link isn’t a web page.')
+
+    declared = response.headers.get('content-length')
+    if declared and declared.isdigit() and int(declared) > MAX_BYTES:
+        raise FetchError('too_large', 'The page is too large to read.')
+
+    body = bytearray()
+    try:
+        for chunk in response.iter_bytes():
+            body += chunk
+            if len(body) > MAX_BYTES:
+                raise FetchError('too_large', 'The page is too large to read.')
+            # httpx's timeout is per read, so a page trickling in slowly needs an overall deadline too.
+            if time.monotonic() > deadline:
+                raise FetchError('too_slow', 'The page took too long to answer.')
+    except httpx.TimeoutException as error:
+        raise FetchError('too_slow', 'The page took too long to answer.') from error
+    except httpx.HTTPError as error:
+        raise FetchError('unreachable', 'The connection broke while reading the page.') from error
+
+    return bytes(body).decode(_codec(response.charset_encoding), errors='replace')
+
+
+def _codec(charset: str | None) -> str:
+    """The page's declared charset if Python knows it, else UTF-8."""
+    if charset:
+        try:
+            return codecs.lookup(charset).name
+        except LookupError:
+            pass
+    return 'utf-8'
