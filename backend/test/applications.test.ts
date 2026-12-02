@@ -170,6 +170,132 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     )
   })
 
+  describe('salary range', () => {
+    const patch = (user: string, id: string, body: unknown) => call(user, 'PATCH', `/applications/${id}`, body)
+    const create = async (user: string, body: object) => (await call(user, 'POST', '/applications', body)).json()
+
+    test('a single value or no salary has no maximum', async () => {
+      assert.equal((await create('ray', valid)).salaryMax, null)
+      const none = await create('ray', { ...valid, salary: null })
+      assert.equal(none.salary, null)
+      assert.equal(none.salaryMax, null)
+      const explicit = await create('ray', { ...valid, salaryMax: null })
+      assert.equal(explicit.salaryMax, null)
+    })
+
+    test('a range is saved, listed and can equal its low end', async () => {
+      const app = await create('ray', { ...valid, salaryMax: 80000 })
+      assert.equal(app.salary, 62000)
+      assert.equal(app.salaryMax, 80000)
+      const same = await create('ray', { ...valid, salaryMax: 62000 })
+      assert.equal(same.salaryMax, 62000)
+      const list = await (await call('ray', 'GET', '/applications')).json()
+      assert.equal(list.find((a: { id: string }) => a.id === app.id).salaryMax, 80000)
+    })
+
+    test('rejects a maximum below the salary, without a salary, or negative', async () => {
+      const bad = [
+        { ...valid, salaryMax: 50000 },
+        { ...valid, salary: null, salaryMax: 80000 },
+        { ...valid, salaryMax: -1 },
+        { ...valid, salaryMax: '80000' },
+      ]
+      for (const body of bad) {
+        const reply = await call('sam', 'POST', '/applications', body)
+        assert.equal(reply.status, 400, JSON.stringify(body))
+      }
+      const reply = await call('sam', 'POST', '/applications', { ...valid, salaryMax: 50000 })
+      assert.deepEqual((await reply.json()).issues, [{ path: 'salaryMax', message: 'The maximum can’t be below the salary.' }])
+    })
+
+    test('a patch can set, change and remove the maximum, using the stored salary', async () => {
+      const app = await create('tess', valid)
+      const set = await patch('tess', app.id, { salaryMax: 90000 })
+      assert.equal(set.status, 200)
+      assert.deepEqual(
+        [(await set.json()).salary, (await patch('tess', app.id, { salaryMax: 70000 }).then((r) => r.json())).salaryMax],
+        [62000, 70000],
+      )
+      const cleared = await (await patch('tess', app.id, { salaryMax: null })).json()
+      assert.equal(cleared.salaryMax, null)
+      assert.equal(cleared.salary, 62000)
+    })
+
+    test('a patch with one end is checked against the stored other end', async () => {
+      const app = await create('tess', { ...valid, salaryMax: 80000 })
+      assert.equal((await patch('tess', app.id, { salaryMax: 50000 })).status, 400, 'maximum below the stored salary')
+      assert.equal((await patch('tess', app.id, { salary: 90000 })).status, 400, 'salary above the stored maximum')
+      const moved = await (await patch('tess', app.id, { salary: 70000 })).json()
+      assert.deepEqual([moved.salary, moved.salaryMax], [70000, 80000])
+      const both = await (await patch('tess', app.id, { salary: 95000, salaryMax: 120000 })).json()
+      assert.deepEqual([both.salary, both.salaryMax], [95000, 120000])
+      assert.equal((await patch('tess', app.id, { salary: 100000, salaryMax: 90000 })).status, 400)
+
+      const unchanged = await (await call('tess', 'GET', '/applications')).json()
+      const stored = unchanged.find((a: { id: string }) => a.id === app.id)
+      assert.deepEqual([stored.salary, stored.salaryMax], [95000, 120000], 'a rejected patch changes nothing')
+    })
+
+    test('a maximum cannot be set on an application without a salary', async () => {
+      const app = await create('tess', { ...valid, salary: null })
+      assert.equal((await patch('tess', app.id, { salaryMax: 80000 })).status, 400)
+      assert.equal((await patch('tess', app.id, { salary: null, salaryMax: 80000 })).status, 400)
+      const ok = await (await patch('tess', app.id, { salary: 60000, salaryMax: 80000 })).json()
+      assert.equal(ok.salaryMax, 80000)
+    })
+
+    test('removing the salary removes the maximum too', async () => {
+      const app = await create('tess', { ...valid, salaryMax: 80000 })
+      const after = await (await patch('tess', app.id, { salary: null })).json()
+      assert.deepEqual([after.salary, after.salaryMax], [null, null])
+    })
+
+    test('patching the range of another or missing application is a 404', async () => {
+      const app = await create('tess', valid)
+      assert.equal((await patch('uma', app.id, { salaryMax: 90000 })).status, 404)
+      assert.equal((await patch('tess', '01JC8K3M2XQ7H4N9V5T6R0ABCD', { salaryMax: 90000 })).status, 404)
+    })
+
+    test('a row saved before ranges reads as a single value and takes a range', async () => {
+      const id = newId()
+      await client.send(
+        new PutCommand({
+          TableName: tableName,
+          Item: {
+            userId: 'vic',
+            id,
+            role: 'Engineer',
+            company: 'Acme',
+            salary: 50000,
+            foundAt: '',
+            notes: '',
+            statusHistory: [{ id: 'step-1', status: 'Applied', date: '2026-10-28' }],
+            archived: false,
+            createdAt: '2026-10-28T10:00:00.000Z',
+            updatedAt: '2026-10-28T10:00:00.000Z',
+          },
+        }),
+      )
+      const [row] = await (await call('vic', 'GET', '/applications')).json()
+      assert.equal(row.salaryMax, null)
+      const updated = await (await patch('vic', id, { salaryMax: 65000 })).json()
+      assert.deepEqual([updated.salary, updated.salaryMax], [50000, 65000])
+    })
+
+    test('an import keeps the range, and rejects a bad one', async () => {
+      const row = (extra: object) => ({ id: newId(), ...valid, archived: false, ...extra })
+      const range = row({ salaryMax: 80000 })
+      const single = row({})
+      const imported = await call('wes', 'POST', '/applications/import', [range, single])
+      assert.equal(imported.status, 200)
+      const list = await (await call('wes', 'GET', '/applications')).json()
+      const maxOf = (id: string) => list.find((a: { id: string }) => a.id === id).salaryMax
+      assert.deepEqual([maxOf(range.id), maxOf(single.id)], [80000, null])
+      const bad = await call('wes', 'POST', '/applications/import', [row({ salaryMax: 10 })])
+      assert.equal(bad.status, 400)
+    })
+  })
+
   describe('status history', () => {
     const withHistory = (statusHistory: unknown) => ({ ...valid, statusHistory })
 

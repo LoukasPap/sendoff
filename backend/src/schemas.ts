@@ -5,7 +5,10 @@ import { historyFrom, statusHistorySchema, type StatusStep } from './status-hist
 const fields = {
   role: z.string().trim().min(1, 'Enter a role.').max(200),
   company: z.string().trim().min(1, 'Enter a company.').max(200),
+  /** The salary, or the low end of a range. */
   salary: z.number().nonnegative('Salary can’t be negative.').nullable(),
+  /** The high end of a range. Only with a `salary`, and never below it. Null or absent: a single value. */
+  salaryMax: z.number().nonnegative('Salary can’t be negative.').nullable().optional(),
   foundAt: z.string().trim().max(500),
   notes: z
     .string()
@@ -25,6 +28,26 @@ function isLink(text: string): boolean {
   }
 }
 
+/** Why a salary and its maximum don't make a range, or null when they do. */
+export function salaryRangeError(salary: number | null, salaryMax: number | null): string | null {
+  if (salaryMax === null) return null
+  if (salary === null) return 'Enter a salary before its maximum.'
+  return salaryMax < salary ? 'The maximum can’t be below the salary.' : null
+}
+
+/**
+ * Checks the range when the object carries both ends. A patch with only one of them is
+ * checked against the stored row by the repository.
+ */
+const checkRange = (
+  value: { salary?: number | null; salaryMax?: number | null },
+  ctx: z.core.$RefinementCtx,
+) => {
+  if (value.salary === undefined || value.salaryMax == null) return
+  const message = salaryRangeError(value.salary, value.salaryMax)
+  if (message) ctx.addIssue({ code: 'custom', message, path: ['salaryMax'] })
+}
+
 /** The plain fields of an application, besides its status history. */
 export const FIELD_NAMES = Object.keys(fields) as (keyof typeof fields)[]
 
@@ -34,13 +57,21 @@ export const FIELD_NAMES = Object.keys(fields) as (keyof typeof fields)[]
  * key, they are dropped from a request.
  */
 const history = { statusHistory: statusHistorySchema.optional() }
-const withDefaultHistory = <T extends { statusHistory?: StatusStep[] }>({ statusHistory, ...rest }: T) => ({
+const withDefaults = <T extends { statusHistory?: StatusStep[]; salaryMax?: number | null }>({
+  statusHistory,
+  salaryMax,
+  ...rest
+}: T) => ({
   ...rest,
+  salaryMax: salaryMax ?? null,
   statusHistory: statusHistory ?? historyFrom({}),
 })
 
 /** Body of `POST /applications`. Unknown keys (such as `userId`) are dropped. */
-export const createApplicationSchema = z.object({ ...fields, ...history }).transform(withDefaultHistory)
+export const createApplicationSchema = z
+  .object({ ...fields, ...history })
+  .superRefine(checkRange)
+  .transform(withDefaults)
 export type CreateApplication = z.output<typeof createApplicationSchema>
 
 /**
@@ -51,6 +82,7 @@ export const updateApplicationSchema = z
   .object({ ...fields, statusHistory: statusHistorySchema, archived: z.boolean() })
   .partial()
   .refine((patch) => Object.keys(patch).length > 0, 'Send at least one field to update.')
+  .superRefine(checkRange)
 export type UpdateApplication = z.output<typeof updateApplicationSchema>
 
 /**
@@ -67,7 +99,12 @@ export const MAX_IMPORT = 100
  * come with the ids the browser generated.
  */
 export const importApplicationsSchema = z
-  .array(z.object({ id: applicationIdSchema, ...fields, archived: z.boolean(), ...history }).transform(withDefaultHistory))
+  .array(
+    z
+      .object({ id: applicationIdSchema, ...fields, archived: z.boolean(), ...history })
+      .superRefine(checkRange)
+      .transform(withDefaults),
+  )
   .max(MAX_IMPORT)
 export type ImportApplication = z.output<typeof importApplicationsSchema>[number]
 
