@@ -1,0 +1,97 @@
+/* The sizes come from the Figma "Salary range inputs": --h is the input height. */
+.root {
+  --h: 40px;
+  --radius: 5px;
+  --size: 13px;
+  --line: 18px;
+  min-width: 0;
+}
+
+.editor {
+  --h: 32px;
+}
+
+.editorTablet {
+  --h: 40px;
+}
+
+.draft {
+  --h: 40px;
+}
+
+.card {
+  --h: 44px;
+  --radius: 7px;
+  --size: 14px;
+  --line: 20px;
+}
+
+.sheet {
+  --h: 40px;
+  --size: 12px;
+  --line: 16px;
+}
+
+.group {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.end {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.control {
+  display: block;
+  width: 100%;
+  height: var(--h);
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--size);
+  line-height: var(--line);
+}
+
+.control::placeholder {
+  color: var(--muted);
+}
+
+/* The border stays 1px; a ring makes the focused, edited and invalid states easy to see without moving the text. */
+.control:focus-visible,
+.edited {
+  border-color: var(--field-edited);
+  outline: none;
+}
+
+.control:focus-visible {
+  box-shadow: 0 0 0 1px var(--field-edited);
+}
+
+.invalid,
+.invalid:focus-visible {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.separator {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 10px;
+  height: var(--h);
+  padding-left: 2px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* Only the forms show the message in the flow; the table's inputs use FloatingError. */
+.error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 12px;
+}
+

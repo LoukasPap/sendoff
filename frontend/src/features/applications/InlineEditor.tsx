@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { validateField } from '../../domain/validation'
 import type { FieldKey, FieldValue } from '../../domain/types'
+import { FloatingError } from './FloatingError'
 import styles from './InlineEditor.module.css'
 
 export type EditorExit = 'enter' | 'tab' | 'shift-tab' | 'blur'
 
 interface InlineEditorProps {
   /** Notes have their own floating editor, see NotesEditor. */
-  field: Exclude<FieldKey, 'status' | 'dateApplied' | 'notes'>
+  field: Exclude<FieldKey, 'status' | 'dateApplied' | 'notes' | 'salary'>
   initialValue: string
   /** Accessible name, e.g. "Role, Product Designer at Notion". */
   label: string
@@ -20,7 +21,6 @@ interface InlineEditorProps {
 const PLACEHOLDERS: Record<InlineEditorProps['field'], string> = {
   role: 'Role',
   company: 'Company',
-  salary: 'Yearly salary in €',
   foundAt: 'Where you found it',
 }
 
@@ -76,7 +76,7 @@ export function InlineEditor({ field, initialValue, label, onCommit, onCancel, c
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         placeholder={PLACEHOLDERS[field]}
-        inputMode={field === 'salary' ? 'decimal' : 'text'}
+        inputMode="text"
         autoComplete="off"
         onChange={(event) => {
           setValue(event.target.value)
@@ -86,9 +86,9 @@ export function InlineEditor({ field, initialValue, label, onCommit, onCancel, c
         onBlur={() => commit('blur')}
       />
       {error && (
-        <p id={errorId} className={styles.error} role="alert">
+        <FloatingError anchor={inputRef} id={errorId} role="alert">
           {error}
-        </p>
+        </FloatingError>
       )}
     </div>
   )

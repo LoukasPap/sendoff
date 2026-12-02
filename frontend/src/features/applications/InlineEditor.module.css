@@ -28,22 +28,6 @@
   border-color: var(--danger);
 }
 
-/* Floats under the cell instead of pushing the row taller. */
-.error {
-  position: absolute;
-  top: calc(100% - 6px);
-  right: 8px;
-  left: 8px;
-  z-index: 3;
-  padding: 6px 10px;
-  border: 1px solid var(--danger);
-  border-radius: 7px;
-  background: var(--surface);
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
-  color: var(--danger);
-  font-size: 12px;
-}
-
 /*
  * Tablet: the field it replaces takes 20px of height (a 28px button pulled in by 4px each side),
  * so the 36px editor is pulled in by 8px each side to take the same room.
@@ -57,10 +41,4 @@
 
 .compact .control {
   font-size: 14px;
-}
-
-.compact .error {
-  top: calc(100% + 4px);
-  right: 0;
-  left: 0;
 }

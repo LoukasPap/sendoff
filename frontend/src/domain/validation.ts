@@ -1,11 +1,41 @@
-import { FIELDS, STATUSES, type ApplicationDraft, type FieldKey, type FieldValue, type Status } from './types'
+import { FIELDS, STATUSES, type ApplicationDraft, type FieldKey, type FieldValue, type SalaryRange, type Status } from './types'
 import { isValidISODate } from '../lib/dates'
+import { salaryProblem } from './salary'
 import { historyProblem, newStep } from './statusHistory'
 
 export type ValidationResult = { ok: true; value: FieldValue } | { ok: false; message: string }
 
-/** Validates one raw editor value and returns the normalised value to persist. */
-export function validateField(field: FieldKey, raw: string | number | null): ValidationResult {
+const NOT_A_NUMBER = 'Enter a number without € or commas.'
+
+export type SalaryValidation =
+  | { ok: true; value: SalaryRange }
+  | { ok: false; errors: Partial<Record<'salary' | 'salaryMax', string>> }
+
+/** An amount as typed: blank is null, anything else must be a number. */
+function parseAmount(raw: string): number | null | typeof NOT_A_NUMBER {
+  const trimmed = raw.trim()
+  if (trimmed === '') return null
+  const amount = Number(trimmed)
+  return Number.isFinite(amount) ? amount : NOT_A_NUMBER
+}
+
+/** Validates the typed ends of a salary range with the server's rules; the maximum is optional. */
+export function validateSalaryRange(min: string, max: string): SalaryValidation {
+  const salary = parseAmount(min)
+  const salaryMax = parseAmount(max)
+  const errors: Partial<Record<'salary' | 'salaryMax', string>> = {}
+  if (salary === NOT_A_NUMBER) errors.salary = NOT_A_NUMBER
+  if (salaryMax === NOT_A_NUMBER) errors.salaryMax = NOT_A_NUMBER
+  if (Object.keys(errors).length > 0) return { ok: false, errors }
+
+  const range = { salary: salary as number | null, salaryMax: salaryMax as number | null }
+  const problem = salaryProblem(range)
+  if (problem) return { ok: false, errors: { [problem.path]: problem.message } }
+  return { ok: true, value: range }
+}
+
+/** Validates one raw editor value and returns the normalised value to persist. The salary has its own rules, see `validateSalaryRange`. */
+export function validateField(field: Exclude<FieldKey, 'salary'>, raw: string | number | null): ValidationResult {
   const text = raw === null ? '' : String(raw)
   switch (field) {
     case 'role':
@@ -20,14 +50,6 @@ export function validateField(field: FieldKey, raw: string | number | null): Val
     case 'notes': {
       const normalised = text.replace(/\r\n/g, '\n')
       return { ok: true, value: normalised.trim() === '' ? '' : normalised.trimEnd() }
-    }
-    case 'salary': {
-      const trimmed = text.trim()
-      if (trimmed === '') return { ok: true, value: null }
-      const amount = Number(trimmed)
-      if (!Number.isFinite(amount)) return { ok: false, message: 'Enter a number without € or commas.' }
-      if (amount < 0) return { ok: false, message: 'Salary can’t be negative.' }
-      return { ok: true, value: amount }
     }
     case 'status':
       return (STATUSES as readonly string[]).includes(text)
@@ -44,6 +66,8 @@ export interface DraftInput {
   role: string
   company: string
   salary: string
+  /** The high end of a range; blank for a single value. */
+  salaryMax: string
   status: Status
   foundAt: string
   notes: string
@@ -60,24 +84,27 @@ export interface DraftValidation {
   firstInvalid: DraftKey | null
 }
 
-export function validateDraft(input: DraftInput, salaryBadInput = false): DraftValidation {
+export function validateDraft(input: DraftInput): DraftValidation {
   const errors: Partial<Record<DraftKey, string>> = {}
   const values: Partial<Record<FieldKey, FieldValue>> = {}
 
   for (const field of FIELDS) {
-    if (field === 'salary' && salaryBadInput) {
-      errors.salary = 'Enter a number without € or commas.'
-      continue
-    }
+    if (field === 'salary') continue
     const result = validateField(field, input[field])
     if (result.ok) values[field] = result.value
     else errors[field] = result.message
   }
 
+  const salary = validateSalaryRange(input.salary, input.salaryMax)
+  if (salary.ok) values.salary = salary.value
+  else Object.assign(errors, salary.errors)
+
   const link = validateLink(input.url)
   if (!link.ok) errors.url = link.message
 
-  const firstInvalid = [...FIELDS, 'url' as const].find((field) => errors[field]) ?? null
+  // The maximum sits right after the salary on screen, so it is checked in that order.
+  const order: DraftKey[] = ['role', 'company', 'salary', 'salaryMax', 'status', 'foundAt', 'notes', 'dateApplied', 'url']
+  const firstInvalid = order.find((field) => errors[field]) ?? null
   if (firstInvalid) return { draft: null, errors, firstInvalid }
 
   // A new application starts with its Applied step; a later status picked in the draft row
@@ -92,7 +119,7 @@ export function validateDraft(input: DraftInput, salaryBadInput = false): DraftV
     draft: {
       role: values.role as string,
       company: values.company as string,
-      salary: values.salary as number | null,
+      ...(values.salary as SalaryRange),
       foundAt: values.foundAt as string,
       notes: values.notes as string,
       url: link.ok ? link.value : '',

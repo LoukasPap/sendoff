@@ -1,0 +1,14 @@
+.error {
+  position: fixed;
+  z-index: 30;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--danger);
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  color: var(--danger);
+  font-size: 12px;
+  /* Never in the way of a click on the row or the next input. */
+  pointer-events: none;
+}

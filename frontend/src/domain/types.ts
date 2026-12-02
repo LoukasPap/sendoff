@@ -39,7 +39,7 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
 export const COLUMN_WIDTHS: Record<FieldKey, number> = {
   role: 250,
   company: 166,
-  salary: 136,
+  salary: 158, // wide enough for a range such as "€170,000 – 190,000"
   status: 156,
   foundAt: 152,
   notes: 320,
@@ -57,8 +57,10 @@ export interface Application {
   id: string
   role: string
   company: string
-  /** Annual EUR amount, or null when not provided. */
+  /** Annual EUR amount (the low end of a range), or null when not provided. */
   salary: number | null
+  /** The high end of a range. Null means `salary` is a single value; needs a `salary`. */
+  salaryMax: number | null
   foundAt: string
   notes: string
   /** The job posting. Missing or empty when none was added. */
@@ -76,7 +78,13 @@ export interface Application {
 /** What the API takes to create or change an application. */
 export type ApplicationDraft = Omit<Application, 'id' | 'archived' | 'status' | 'dateApplied'>
 
-export type FieldValue = string | number | null
+/** The salary column holds both ends together, so it is saved as one value. */
+export interface SalaryRange {
+  salary: number | null
+  salaryMax: number | null
+}
+
+export type FieldValue = string | number | null | SalaryRange
 
 export type StatusFilter = 'All' | Status
 export const STATUS_FILTERS: readonly StatusFilter[] = ['All', ...STATUSES]

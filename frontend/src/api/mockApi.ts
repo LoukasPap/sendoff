@@ -12,6 +12,7 @@ import { seedApplications } from '../data/seed'
 import { DEFAULT_BOARD_SETTINGS, parseBoardSettings, type BoardSettings } from '../domain/boardSettings'
 import { assignIds, historyProblem, withDerived } from '../domain/statusHistory'
 import type { Application, ApplicationDraft } from '../domain/types'
+import { checkedSalary } from './checkedSalary'
 import { ApiError, type Api } from './types'
 
 type Scenario = 'empty' | 'loading' | 'load-error' | 'save-error' | null
@@ -52,7 +53,8 @@ export const mockApi: Api = {
   async create(draft: ApplicationDraft, attempt = 1): Promise<Application> {
     await wait(SAVE_DELAY)
     if (scenario === 'save-error' && attempt === 1) throw new ApiError('The server could not be reached.')
-    const created = withDerived({ ...draft, ...checkedHistory(draft), id: crypto.randomUUID(), archived: false }) as Application
+    const checked = checkedSalary({ salary: null, salaryMax: null }, draft)
+    const created = withDerived({ ...draft, ...checkedHistory(draft), ...checked, id: crypto.randomUUID(), archived: false }) as Application
     database = [...database, created]
     return clone(created)
   },
@@ -62,7 +64,7 @@ export const mockApi: Api = {
     if (scenario === 'save-error' && attempt === 1) throw new ApiError('The server could not be reached.')
     const current = database.find((a) => a.id === id)
     if (!current) throw new ApiError('This application no longer exists.')
-    const updated = withDerived({ ...current, ...checkedHistory(patch) })
+    const updated = withDerived({ ...current, ...checkedHistory(patch), ...checkedSalary(current, patch) })
     database = database.map((a) => (a.id === id ? updated : a))
     return clone(updated)
   },

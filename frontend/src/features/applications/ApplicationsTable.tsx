@@ -49,13 +49,20 @@ const NOTES_MIN_WIDTH = 216
  * Notes, while shown, has no set width so it takes the spare room. Without it every column has a
  * set width and the browser spreads the spare room over them in proportion.
  */
-function columnWidth(field: FieldKey) {
-  return field === 'notes' ? undefined : { width: COLUMN_WIDTHS[field] }
+function columnWidth(field: FieldKey, draftOpen: boolean) {
+  return field === 'notes' ? undefined : { width: widthOf(field, draftOpen) }
+}
+
+/** The salary column, while a new application is added, has room for the minimum and maximum inputs (220px in the design). */
+const DRAFT_SALARY_WIDTH = 220
+
+function widthOf(field: FieldKey, draftOpen: boolean) {
+  return field === 'salary' && draftOpen ? DRAFT_SALARY_WIDTH : COLUMN_WIDTHS[field]
 }
 
 /** Below this width the table scrolls sideways instead of squeezing its columns. */
-function tableMinWidth(fields: readonly FieldKey[]) {
-  return fields.reduce((sum, field) => sum + (field === 'notes' ? NOTES_MIN_WIDTH : COLUMN_WIDTHS[field]), ACTION_COLUMN_WIDTH)
+function tableMinWidth(fields: readonly FieldKey[], draftOpen: boolean) {
+  return fields.reduce((sum, field) => sum + (field === 'notes' ? NOTES_MIN_WIDTH : widthOf(field, draftOpen)), ACTION_COLUMN_WIDTH)
 }
 
 /** Desktop: every shown field in its own column, each cell edited in place. */
@@ -127,11 +134,11 @@ export function ApplicationsTable({
         aria-busy={loadState === 'loading' || undefined}
         tabIndex={0}
       >
-        <table className={styles.table} style={{ minWidth: tableMinWidth(fields) }}>
+        <table className={styles.table} style={{ minWidth: tableMinWidth(fields, draftOpen) }}>
           <caption className="sr-only">Job applications. Select a cell to edit it.</caption>
           <colgroup>
             {fields.map((field) => (
-              <col key={field} style={columnWidth(field)} />
+              <col key={field} style={columnWidth(field, draftOpen)} />
             ))}
             <col style={{ width: ACTION_COLUMN_WIDTH }} />
           </colgroup>

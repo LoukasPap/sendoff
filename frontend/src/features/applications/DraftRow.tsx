@@ -9,6 +9,8 @@ import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type Fie
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { DatePickerModal } from '../../ui/DatePickerModal'
 import styles from './DraftRow.module.css'
+import { FloatingError } from './FloatingError'
+import { SalaryRangeInputs } from './SalaryRangeInputs'
 import { Icon } from '../../ui/Icon'
 import { StatusSelect } from '../status-history/StatusSelect'
 
@@ -20,12 +22,11 @@ interface DraftRowProps {
   fields: readonly FieldKey[]
 }
 
-type TextField = Exclude<FieldKey, 'status' | 'dateApplied'>
+type TextField = Exclude<FieldKey, 'status' | 'dateApplied' | 'salary'>
 
 const PLACEHOLDERS: Record<TextField, string> = {
   role: 'Role',
   company: 'Company',
-  salary: 'Yearly salary in €',
   foundAt: 'Where you found it',
   notes: 'Notes',
 }
@@ -39,6 +40,7 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProp
     role: '',
     company: '',
     salary: '',
+    salaryMax: '',
     status: 'Applied',
     foundAt: '',
     notes: '',
@@ -58,7 +60,7 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProp
     focusWhenReady(draftSelector('role'))
   }, [])
 
-  const dirty = FIELDS.some((field) => input[field] !== initial[field])
+  const dirty = FIELDS.some((field) => input[field] !== initial[field]) || input.salaryMax !== initial.salaryMax
 
   function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
     setInput((prev) => ({ ...prev, [field]: value }))
@@ -140,6 +142,22 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProp
                 <span>{input.dateApplied ? formatDate(input.dateApplied) : 'Pick a date'}</span>
                 <Icon name="calendar" />
               </button>
+            ) : field === 'salary' ? (
+              <SalaryRangeInputs
+                size="draft"
+                min={input.salary}
+                max={input.salaryMax}
+                idPrefix="draft"
+                subject="new application"
+                errors={{ salary: errors.salary, salaryMax: errors.salaryMax }}
+                readOnly={submitting}
+                dataDraft
+                onChange={(end, value) => {
+                  update(end, value)
+                  // The maximum is checked against the minimum, so an edit to either clears both messages.
+                  setErrors(({ salary: _min, salaryMax: _max, ...rest }) => rest)
+                }}
+              />
             ) : (
               <TextControl
                 field={field}
@@ -232,8 +250,9 @@ interface TextControlProps {
 
 function TextControl({ field, value, error, disabled, onChange }: TextControlProps) {
   const errorId = `draft-error-${field}`
+  const fieldRef = useRef<HTMLDivElement>(null)
   return (
-    <div className={styles.field}>
+    <div ref={fieldRef} className={styles.field}>
       <input
         className={`${styles.control} ${error ? styles.invalid : ''}`}
         type="text"
@@ -243,16 +262,16 @@ function TextControl({ field, value, error, disabled, onChange }: TextControlPro
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         aria-required={field === 'role' || field === 'company' ? true : undefined}
-        inputMode={field === 'salary' ? 'decimal' : 'text'}
+        inputMode="text"
         autoComplete="off"
         readOnly={disabled}
         data-draft={field}
         onChange={(event) => onChange(event.target.value)}
       />
       {error && (
-        <p id={errorId} className={styles.error}>
+        <FloatingError anchor={fieldRef} id={errorId}>
           {error}
-        </p>
+        </FloatingError>
       )}
     </div>
   )

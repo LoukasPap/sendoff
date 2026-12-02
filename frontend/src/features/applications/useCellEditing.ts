@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cellSelector, focusWhenReady } from '../../lib/focus'
-import { describe, sameValue } from '../../lib/format'
+import { describe, fieldValue, sameValue } from '../../lib/format'
 import { FIELDS, FIELD_LABELS, type Application, type FieldKey, type FieldValue } from '../../domain/types'
 import { useAnnounce } from '../../state/announcer'
 import type { CommitVia } from './EditableCell'
@@ -43,7 +43,7 @@ export function useCellEditing(store: ApplicationsStore, order: readonly FieldKe
       focusCell(app.id, field)
     }
 
-    if (sameValue(value, app[field])) {
+    if (sameValue(value, fieldValue(app, field))) {
       // Back to the stored value: nothing to save, and a failed draft is no longer needed.
       if (pending[pendingKey(app.id, field)]) store.discardPending(app.id, field)
       return

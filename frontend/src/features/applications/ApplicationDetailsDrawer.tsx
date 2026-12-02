@@ -49,7 +49,7 @@ export function ApplicationDetailsDrawer({
   const [expanded, setExpanded] = useState(false)
   const steps = app.statusHistory
   const details: [string, string][] = [
-    ['Salary · EUR / year', formatSalary(app.salary)],
+    ['Salary · EUR / year', formatSalary(app.salary, app.salaryMax)],
     ['Found at', app.foundAt || '—'],
   ]
 
