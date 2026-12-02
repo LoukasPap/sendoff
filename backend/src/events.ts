@@ -61,7 +61,8 @@ const UPDATABLE_FIELDS = [...CREATED_FIELDS, 'archived']
 const toItem = (image: Record<string, unknown> | undefined): Item | undefined => {
   if (!image) return undefined
   const item = withStatusHistory(unmarshall(image as Record<string, AttributeValue>))
-  return { ...item, ...summarize(item.statusHistory) }
+  // Rows saved before salary ranges have no `salaryMax`; they read as a single value.
+  return { ...item, salaryMax: item.salaryMax ?? null, ...summarize(item.statusHistory) }
 }
 
 const pick = (item: Item, keys: string[]): Item =>

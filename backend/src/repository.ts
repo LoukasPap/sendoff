@@ -2,12 +2,15 @@ import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client
 import {
   DeleteCommand,
   DynamoDBDocumentClient,
+  GetCommand,
   PutCommand,
   QueryCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb'
 import { decodeTime, ulid } from 'ulid'
+import { ZodError } from 'zod'
 import type { Config } from './config.ts'
+import { salaryRangeError } from './schemas.ts'
 import type { CreateApplication, ImportApplication, UpdateApplication } from './schemas.ts'
 import { summarize, withStatusHistory, type Status } from './status-history.ts'
 
@@ -67,7 +70,8 @@ export function toApplication(row: object): Application {
   const { userId: _owner, ...application } = withStatusHistory(
     row as Record<string, unknown>,
   ) as unknown as ApplicationItem
-  return { ...application, ...summarize(application.statusHistory) }
+  // Rows saved before salary ranges have no `salaryMax`.
+  return { ...application, salaryMax: application.salaryMax ?? null, ...summarize(application.statusHistory) }
 }
 
 export function createApplicationRepository(client: DynamoDBDocumentClient, tableName: string): ApplicationRepository {
@@ -141,6 +145,18 @@ export function createApplicationRepository(client: DynamoDBDocumentClient, tabl
     },
 
     async update(userId, id, patch) {
+      // Without a salary there is no range: clearing it clears the maximum too.
+      if (patch.salary === null && patch.salaryMax === undefined) patch = { ...patch, salaryMax: null }
+      // A patch with one end of the range is checked against the stored other end.
+      const oneEnd =
+        (typeof patch.salary === 'number' && patch.salaryMax === undefined) ||
+        (typeof patch.salaryMax === 'number' && patch.salary === undefined)
+      if (oneEnd) {
+        const { Item } = await client.send(new GetCommand({ TableName: tableName, Key: { userId, id } }))
+        if (!Item) return null
+        const message = salaryRangeError(patch.salary ?? Item.salary ?? null, patch.salaryMax ?? Item.salaryMax ?? null)
+        if (message) throw new ZodError([{ code: 'custom', message, path: ['salaryMax'], input: patch }])
+      }
       const changes = { ...patch, updatedAt: new Date().toISOString() }
       const entries = Object.entries(changes).filter(([, value]) => value !== undefined)
       // Placeholders for every name: `status` and `role` are DynamoDB reserved words.

@@ -17,6 +17,7 @@ const repository: ApplicationRepository = {
         role: 'Engineer',
         company: 'Acme',
         salary: 1,
+        salaryMax: null,
         status: 'Applied',
         foundAt: 'LinkedIn',
         notes: '',

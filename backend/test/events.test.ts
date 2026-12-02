@@ -54,6 +54,7 @@ describe('toApplicationEvent', () => {
         role: 'Engineer',
         company: 'Acme',
         salary: 62000,
+        salaryMax: null,
         foundAt: 'LinkedIn',
         notes: '',
         statusHistory: [applied],
@@ -61,6 +62,24 @@ describe('toApplicationEvent', () => {
         dateApplied: '2026-10-28',
       },
     })
+  })
+
+  test('a salary range is sent with both ends', () => {
+    const event = toApplicationEvent(record('INSERT', undefined, { ...stored, salaryMax: 80000 }))
+    assert.equal(event?.data?.salary, 62000)
+    assert.equal(event?.data?.salaryMax, 80000)
+  })
+
+  test('adding a maximum sends only the maximum', () => {
+    const after = { ...stored, salaryMax: 80000, updatedAt: '2026-11-02T09:00:00.000Z' }
+    const event = toApplicationEvent(record('MODIFY', stored, after))
+    assert.deepEqual(event?.data, { salaryMax: 80000 })
+  })
+
+  test('a row saved before ranges reads as a single value, so changing something else sends no salaryMax', () => {
+    const after = { ...stored, salaryMax: null, role: 'Staff Engineer', updatedAt: '2026-11-02T09:00:00.000Z' }
+    const event = toApplicationEvent(record('MODIFY', stored, after))
+    assert.deepEqual(event?.data, { role: 'Staff Engineer' })
   })
 
   test('MODIFY is application.updated with only what changed', () => {
