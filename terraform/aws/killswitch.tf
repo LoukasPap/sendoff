@@ -35,6 +35,12 @@ resource "aws_budgets_budget" "killswitch" {
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
+  # Count usage before credits. By default credits are subtracted, so while the account has credits the
+  # cost reads $0 and the switch would never fire, letting a runaway quietly use up the credits.
+  cost_types {
+    include_credit = false
+  }
+
   notification {
     notification_type         = "ACTUAL"
     comparison_operator       = "GREATER_THAN"
@@ -44,6 +50,12 @@ resource "aws_budgets_budget" "killswitch" {
   }
 
   depends_on = [aws_sns_topic_policy.killswitch]
+}
+
+# What the switch turns off: the functions that answer requests and so can run up a bill. The stream
+# publisher and the activity worker only follow API writes, and stopping them would lose events.
+locals {
+  killswitch_functions = [aws_lambda_function.api, aws_lambda_function.ai_api]
 }
 
 # The function
@@ -68,11 +80,11 @@ resource "aws_iam_role_policy_attachment" "killswitch_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# Only what it needs: switch off this one function, and send to the alerts topic.
+# Only what it needs: switch off these functions, and send to the alerts topic.
 data "aws_iam_policy_document" "killswitch" {
   statement {
     actions   = ["lambda:PutFunctionConcurrency"]
-    resources = [aws_lambda_function.api.arn]
+    resources = [for function in local.killswitch_functions : function.arn]
   }
   statement {
     actions   = ["sns:Publish"]
@@ -98,8 +110,8 @@ resource "aws_lambda_function" "killswitch" {
 
   environment {
     variables = {
-      API_FUNCTION_NAME = aws_lambda_function.api.function_name
-      ALERTS_TOPIC_ARN  = aws_sns_topic.alerts.arn
+      FUNCTION_NAMES   = join(",", [for function in local.killswitch_functions : function.function_name])
+      ALERTS_TOPIC_ARN = aws_sns_topic.alerts.arn
     }
   }
 
