@@ -79,7 +79,7 @@ resource "aws_lambda_function" "ai_api" {
 }
 
 # Every /ai/... request goes to the AI function; everything else still reaches the Node API through
-# $default. ANY includes OPTIONS, so the service answers CORS preflights itself, like Express does.
+# $default.
 resource "aws_apigatewayv2_integration" "ai_api" {
   api_id                 = aws_apigatewayv2_api.api.id
   integration_type       = "AWS_PROXY"
@@ -87,9 +87,41 @@ resource "aws_apigatewayv2_integration" "ai_api" {
   payload_format_version = "2.0"
 }
 
+# The gateway checks the Cognito access token before the function runs, so a request without a valid one
+# is refused for free: no invocation, no cold start. The service still checks it too, and reads the user from it.
+# Access tokens carry the app client in `client_id` rather than `aud`; the gateway accepts either.
+resource "aws_apigatewayv2_authorizer" "cognito" {
+  api_id           = aws_apigatewayv2_api.api.id
+  name             = "cognito"
+  authorizer_type  = "JWT"
+  identity_sources = ["$request.header.Authorization"]
+
+  jwt_configuration {
+    # A pool id starts with its region, e.g. eu-north-1_AbC123.
+    issuer   = "https://cognito-idp.${split("_", module.sendoff.user_pool_id)[0]}.amazonaws.com/${module.sendoff.user_pool_id}"
+    audience = [module.sendoff.user_pool_client_id]
+  }
+}
+
 resource "aws_apigatewayv2_route" "ai" {
+  api_id             = aws_apigatewayv2_api.api.id
+  route_key          = "ANY /ai/{proxy+}"
+  target             = "integrations/${aws_apigatewayv2_integration.ai_api.id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.cognito.id
+}
+
+# Routes that skip the token check. A route for one method or an exact path wins over the one above.
+# Browsers send CORS preflights without the token, so OPTIONS must reach the service, which answers them.
+resource "aws_apigatewayv2_route" "ai_preflight" {
   api_id    = aws_apigatewayv2_api.api.id
-  route_key = "ANY /ai/{proxy+}"
+  route_key = "OPTIONS /ai/{proxy+}"
+  target    = "integrations/${aws_apigatewayv2_integration.ai_api.id}"
+}
+
+resource "aws_apigatewayv2_route" "ai_health" {
+  api_id    = aws_apigatewayv2_api.api.id
+  route_key = "GET /ai/health"
   target    = "integrations/${aws_apigatewayv2_integration.ai_api.id}"
 }
 
