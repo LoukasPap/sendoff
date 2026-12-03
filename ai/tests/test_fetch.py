@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from sendoff_ai import fetch
-from sendoff_ai.fetch import FetchError, fetch_page, is_public
+from sendoff_ai.fetch import FetchError, fetch_json, fetch_page, is_public
 
 PUBLIC = '93.184.216.34'
 HTML = {'content-type': 'text/html; charset=utf-8'}
@@ -287,3 +287,108 @@ def test_network_failures_are_reported(error: httpx.HTTPError, reason: str) -> N
         raise error
 
     fails('https://jobs.example.com/', reason, transport=serve(handler))
+
+
+# Site APIs (JSON)
+
+
+def test_fetch_json_reads_an_api_answer_with_the_same_protections() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={'title': 'Engineer'})
+
+    data = fetch_json(
+        'https://api.example.com/jobs/1', resolver=resolver({'api.example.com': [PUBLIC]}), transport=serve(handler)
+    )
+    assert data == {'title': 'Engineer'}
+    assert seen[0].url.host == PUBLIC
+    assert seen[0].headers['accept'].startswith('application/json')
+
+
+def test_fetch_json_refuses_private_addresses_and_pages() -> None:
+    with pytest.raises(FetchError) as caught:
+        fetch_json('https://api.example.com/', resolver=resolver({'api.example.com': ['10.0.0.1']}), transport=page())
+    assert caught.value.reason == 'blocked'
+
+    with pytest.raises(FetchError) as caught:
+        fetch_json('https://api.example.com/', resolver=resolver({'api.example.com': [PUBLIC]}), transport=page())
+    assert caught.value.reason == 'not_html'  # the wrong kind of content, here a page instead of JSON
+
+
+def test_fetch_json_reports_broken_json() -> None:
+    broken = serve(lambda r: httpx.Response(200, headers={'content-type': 'application/json'}, text='{"title": '))
+    with pytest.raises(FetchError) as caught:
+        fetch_json('https://api.example.com/', resolver=resolver({'api.example.com': [PUBLIC]}), transport=broken)
+    assert caught.value.reason == 'http_error'
+
+
+# Busy sites (429)
+
+
+def answers(*statuses: int) -> tuple[httpx.MockTransport, list[int]]:
+    """A site that answers with these statuses in turn (200 is a page), and the list of what it answered."""
+    sent: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        status = statuses[min(len(sent), len(statuses) - 1)]
+        sent.append(status)
+        return httpx.Response(status, headers=HTML, text='<html>job</html>')
+
+    return serve(handler), sent
+
+
+@pytest.fixture
+def no_waiting(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Records the waits between retries instead of sleeping."""
+    waits: list[float] = []
+    monkeypatch.setattr(fetch.time, 'sleep', waits.append)
+    return waits
+
+
+def test_a_busy_site_is_asked_again_after_a_wait(no_waiting: list[float]) -> None:
+    transport, sent = answers(429, 429, 200)
+    found = fetch_page(
+        'https://jobs.example.com/', resolver=resolver({'jobs.example.com': [PUBLIC]}), transport=transport
+    )
+    assert found.html == '<html>job</html>'
+    assert sent == [429, 429, 200]
+    assert no_waiting == [fetch.RETRY_WAIT_SECONDS, fetch.RETRY_WAIT_SECONDS]
+
+
+def test_a_site_still_busy_after_two_retries_is_left_alone(no_waiting: list[float]) -> None:
+    transport, sent = answers(429)
+    error = fails('https://jobs.example.com/', 'busy', transport=transport)
+    assert sent == [429, 429, 429]
+    assert 'Try again in a minute' in error.message
+
+
+def test_other_errors_arent_retried(no_waiting: list[float]) -> None:
+    transport, sent = answers(503)
+    fails('https://jobs.example.com/', 'http_error', transport=transport)
+    assert sent == [503]
+    assert no_waiting == []
+
+
+def test_no_retry_when_it_wouldnt_fit_in_the_time_left(
+    monkeypatch: pytest.MonkeyPatch, no_waiting: list[float]
+) -> None:
+    monkeypatch.setattr(fetch, 'TOTAL_SECONDS', fetch.RETRY_WAIT_SECONDS)
+    transport, sent = answers(429, 200)
+    fails('https://jobs.example.com/', 'busy', transport=transport)
+    assert sent == [429]
+
+
+def test_api_answers_are_retried_too(no_waiting: list[float]) -> None:
+    sent: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(429 if not sent else 200)
+        return httpx.Response(sent[-1], json={'title': 'Engineer'})
+
+    data = fetch_json(
+        'https://api.example.com/jobs/1', resolver=resolver({'api.example.com': [PUBLIC]}), transport=serve(handler)
+    )
+    assert data == {'title': 'Engineer'}
+    assert sent == [429, 200]

@@ -5,11 +5,13 @@ Anyone signed in can send any URL, so the fetch is the dangerous part of autofil
 - only http(s), on the standard ports;
 - every address the host resolves to must be public, checked again on every redirect;
 - the connection goes to the address that was checked, so DNS can't answer differently the second time;
-- a deadline and a size cap, so a slow or huge page can't hold the request.
+- a deadline and a size cap, so a slow or huge page can't hold the request;
+- a site that's too busy (429) is asked again, twice at most and within the deadline, then left alone.
 """
 
 import codecs
 import ipaddress
+import json
 import socket
 import time
 from collections.abc import Callable, Iterable
@@ -20,14 +22,24 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 MAX_BYTES = 2 * 1024 * 1024
-TIMEOUT_SECONDS = 10.0
+TIMEOUT_SECONDS = 10.0  # for one attempt
+# Every attempt and wait together. The Lambda has 29 s, and the LLM step may still need some after the fetch.
+TOTAL_SECONDS = 18.0
+# LinkedIn answers 429 ("too many requests") to some requests; in our tests, asking again 3 s later always worked.
+RETRIES = 2
+RETRY_WAIT_SECONDS = 3.0
 MAX_REDIRECTS = 5
 PORTS = {'http': 80, 'https': 443}
 HTML_TYPES = ('text/html', 'application/xhtml+xml')
+JSON_TYPES = ('application/json',)
 # Some job boards refuse requests that don't look like a browser. This says what it is, and nothing about the user.
 USER_AGENT = 'Mozilla/5.0 (compatible; SendoffBot/0.1; job-link autofill)'
+# Loading the certificate bundle takes ~13 ms, so it's done once; each fetch still gets its own client below.
+_SSL_CONTEXT = httpx.create_ssl_context()
 
-FetchErrorReason = Literal['invalid_url', 'blocked', 'unreachable', 'http_error', 'not_html', 'too_large', 'too_slow']
+FetchErrorReason = Literal[
+    'invalid_url', 'blocked', 'unreachable', 'busy', 'http_error', 'not_html', 'too_large', 'too_slow'
+]
 
 
 class FetchError(Exception):
@@ -64,11 +76,46 @@ def is_public(address: str) -> bool:
 
 
 def fetch_page(url: str, *, resolver: Resolver = resolve, transport: httpx.BaseTransport | None = None) -> Page:
-    deadline = time.monotonic() + TIMEOUT_SECONDS
+    """A web page: HTML only."""
+    final_url, text = _fetch_with_retries(url, HTML_TYPES, resolver, transport)
+    return Page(url=final_url, html=text)
+
+
+def fetch_json(url: str, *, resolver: Resolver = resolve, transport: httpx.BaseTransport | None = None) -> object:
+    """A job site's public API answer, with the same protections as a page."""
+    _, text = _fetch_with_retries(url, JSON_TYPES, resolver, transport)
+    try:
+        return json.loads(text)
+    except ValueError as error:
+        raise FetchError('http_error', 'The site sent data that couldn’t be read.') from error
+
+
+def _fetch_with_retries(
+    url: str, types: tuple[str, ...], resolver: Resolver, transport: httpx.BaseTransport | None
+) -> tuple[str, str]:
+    give_up_at = time.monotonic() + TOTAL_SECONDS
+    retries = 0
+    while True:
+        try:
+            return _fetch(url, types, resolver, transport, min(time.monotonic() + TIMEOUT_SECONDS, give_up_at))
+        except FetchError as error:
+            # Only "too busy" is worth asking again, and only if another attempt still fits in the time left.
+            no_time_left = time.monotonic() + RETRY_WAIT_SECONDS >= give_up_at
+            if error.reason != 'busy' or retries == RETRIES or no_time_left:
+                raise
+        retries += 1
+        time.sleep(RETRY_WAIT_SECONDS)
+
+
+def _fetch(
+    url: str, types: tuple[str, ...], resolver: Resolver, transport: httpx.BaseTransport | None, deadline: float
+) -> tuple[str, str]:
+    # httpx's timeout is per connect or read; it may not run past the deadline either.
+    timeout = max(min(TIMEOUT_SECONDS, deadline - time.monotonic()), 0.001)
     # A new client per fetch: connections are made to checked addresses, and must not be reused for another host.
-    with httpx.Client(transport=transport, timeout=TIMEOUT_SECONDS, follow_redirects=False) as client:
+    with httpx.Client(transport=transport, verify=_SSL_CONTEXT, timeout=timeout, follow_redirects=False) as client:
         for _ in range(MAX_REDIRECTS + 1):
-            request = _pinned_request(client, url, resolver)
+            request = _pinned_request(client, url, resolver, types)
             try:
                 response = client.send(request, stream=True)
             except httpx.TimeoutException as error:
@@ -83,14 +130,14 @@ def fetch_page(url: str, *, resolver: Resolver = resolve, transport: httpx.BaseT
                         raise FetchError('http_error', 'The page redirected nowhere.')
                     url = urljoin(url, location)
                     continue
-                return Page(url=url, html=_read_html(response, deadline))
+                return url, _read_text(response, deadline, types)
             finally:
                 response.close()
 
     raise FetchError('unreachable', 'The page redirected too many times.')
 
 
-def _pinned_request(client: httpx.Client, url: str, resolver: Resolver) -> httpx.Request:
+def _pinned_request(client: httpx.Client, url: str, resolver: Resolver, types: tuple[str, ...]) -> httpx.Request:
     """A request for `url` that connects to a checked public address, while still presenting the real host name."""
     try:
         parts = urlsplit(url)
@@ -120,19 +167,21 @@ def _pinned_request(client: httpx.Client, url: str, resolver: Resolver) -> httpx
     headers = {
         'Host': host if port is None else f'{host}:{port}',
         'User-Agent': USER_AGENT,
-        'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+        'Accept': ','.join(types) + ',*/*;q=0.1',
         'Accept-Language': 'en;q=0.9,*;q=0.5',
     }
     # sni_hostname makes TLS ask for, and verify the certificate of, the real host instead of the address.
     return client.build_request('GET', pinned, headers=headers, extensions={'sni_hostname': host})
 
 
-def _read_html(response: httpx.Response, deadline: float) -> str:
+def _read_text(response: httpx.Response, deadline: float, types: tuple[str, ...]) -> str:
+    if response.status_code == 429:
+        raise FetchError('busy', 'The site is getting too many requests right now. Try again in a minute.')
     if response.status_code >= 400:
         raise FetchError('http_error', f'The site answered with an error ({response.status_code}).')
 
     content_type = response.headers.get('content-type', '').split(';')[0].strip().lower()
-    if content_type and content_type not in HTML_TYPES:
+    if content_type and content_type not in types:
         raise FetchError('not_html', 'That link isn’t a web page.')
 
     declared = response.headers.get('content-length')
