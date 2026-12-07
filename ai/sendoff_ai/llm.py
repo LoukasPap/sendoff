@@ -49,18 +49,16 @@ def base_url(settings: Settings) -> str:
 
 
 def chat_model(settings: Settings, tier: Tier = 'large', **options: Any) -> BaseChatModel:
-    """A chat model for this tier. `options` go to `ChatOpenAI`, e.g. `temperature=0.7` for drafting."""
+    """A chat model for this tier. `options` go to `ChatOpenAI` and override the defaults below, e.g.
+    `temperature=0.7` for drafting, or a shorter `timeout` and no retries for a request with a deadline."""
     # A local server may need no key, but the OpenAI client refuses to start without one.
     key = settings.LLM_API_KEY.get_secret_value() if settings.LLM_API_KEY else 'unused'
-    # Repeatable answers by default: extraction and matching should not vary from run to run.
-    options.setdefault('temperature', 0)
-    return ChatOpenAI(
-        base_url=base_url(settings),
-        api_key=key,
-        model=model_name(settings, tier),
-        max_tokens=settings.LLM_MAX_TOKENS,
-        timeout=settings.LLM_TIMEOUT_SECONDS,
+    defaults: dict[str, Any] = {
+        # Repeatable answers: extraction and matching should not vary from run to run.
+        'temperature': 0,
+        'max_tokens': settings.LLM_MAX_TOKENS,
+        'timeout': settings.LLM_TIMEOUT_SECONDS,
         # Retries a rate limit or a dropped connection twice, with backoff, before failing the request.
-        max_retries=2,
-        **options,
-    )
+        'max_retries': 2,
+    }
+    return ChatOpenAI(base_url=base_url(settings), api_key=key, model=model_name(settings, tier), **defaults | options)

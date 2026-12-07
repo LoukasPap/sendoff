@@ -1,9 +1,14 @@
-"""Reads a job link (the site's API, else its page) and turns what it found into the form's values."""
+"""Reads a job link or pasted text and turns what it found into the form's values.
 
-from collections.abc import Callable
-from dataclasses import dataclass, field
+A link is read without the LLM first (the site's API, else its page); the LLM only fills what that left empty.
+"""
+
+import time
+from collections.abc import Callable, Collection
+from dataclasses import dataclass, field, fields, replace
 from typing import Literal
 
+from sendoff_ai.autofill.ai import Extraction, ModelFor, cut_text, extract, mentions_money, page_text
 from sendoff_ai.autofill.jobposting import JobDetails, Salary, read_html
 from sendoff_ai.autofill.sites import site_for
 from sendoff_ai.fetch import FetchError, Page, fetch_json, fetch_page
@@ -16,6 +21,11 @@ MAX_FOUND_AT = 500
 MAX_NOTES = 10_000
 # A salary without a stated period is taken as yearly only from this amount up; below it, it's likely hourly or monthly.
 LIKELY_YEARLY = 10_000
+# Time for a whole link autofill: the Lambda has 29 s, and needs a moment to answer.
+AUTOFILL_SECONDS = 26.0
+# The LLM gets at most this long, and isn't asked at all with less than AI_MIN_SECONDS left.
+AI_MAX_SECONDS = 8.0
+AI_MIN_SECONDS = 4.0
 
 EMPLOYMENT_TYPES = {
     'FULL_TIME': 'Full-time',
@@ -32,7 +42,7 @@ EMPLOYMENT_TYPES = {
 class Suggestion:
     """Values for the application form, for the user to review. `sources` says where each filled field came from."""
 
-    url: str
+    url: str | None
     role: str | None = None
     company: str | None = None
     salary: int | None = None
@@ -78,8 +88,73 @@ def read_structured(
     return Structured(found_at=found_at, details=details, page=page)
 
 
-def suggest(details: JobDetails | None, *, url: str, found_at: str | None, source: Source = 'page') -> Suggestion:
-    """The form's values from a job's details. Nothing is guessed: what the posting doesn't say stays empty."""
+@dataclass(frozen=True)
+class Autofill:
+    """The suggestion, and how the LLM went for the logs: `ai` is None when it wasn't needed."""
+
+    suggestion: Suggestion
+    ai: Extraction | None = None
+
+
+def autofill_link(
+    url: str,
+    *,
+    model_for: ModelFor,
+    read: Callable[[str], Structured] = read_structured,
+    clock: Callable[[], float] = time.monotonic,
+) -> Autofill:
+    """Raises FetchError when the link can't be read; its message is safe to show."""
+    started = clock()
+    found = read(url)
+    details = found.details or JobDetails()
+    ai = None
+    # The LLM reads the page when the role or company is missing, or the pay is missing but the text has some.
+    if found.page and not (details.title and details.company and details.salaries):
+        text = page_text(found.page.html)
+        if text and (not (details.title and details.company) or mentions_money(text)):
+            left = AUTOFILL_SECONDS - (clock() - started)
+            if left < AI_MIN_SECONDS:
+                ai = Extraction(None, error='no_time')
+            else:
+                ai = extract(text, model_for(min(AI_MAX_SECONDS, left)))
+    merged, from_ai = merge(details, ai.details if ai else None)
+    return Autofill(suggest(merged, url=url, found_at=found.found_at, from_ai=from_ai), ai)
+
+
+def autofill_text(text: str, *, url: str | None, model_for: ModelFor) -> Autofill:
+    """The job in text the user pasted, read by the LLM. `url` is the link they gave, if any."""
+    ai = extract(cut_text(text), model_for(AI_MAX_SECONDS))
+    site = site_for(url) if url else None
+    found_at = site.name if site else None
+    details = ai.details or JobDetails()
+    return Autofill(suggest(details, url=url, found_at=found_at, from_ai=_ALL_FIELDS if ai.details else ()), ai)
+
+
+def merge(found: JobDetails, ai: JobDetails | None) -> tuple[JobDetails, frozenset[str]]:
+    """`found` with its empty fields filled from the LLM's answer, and the names of the fields that were."""
+    if not ai:
+        return found, frozenset()
+    filled = {name for name in _ALL_FIELDS if not getattr(found, name) and getattr(ai, name)}
+    return replace(found, **{name: getattr(ai, name) for name in filled}), frozenset(filled)
+
+
+_ALL_FIELDS = frozenset(field.name for field in fields(JobDetails))
+# The JobDetails fields each form field is made from, to say whether it came from the LLM.
+_MADE_FROM = {
+    'role': {'title'},
+    'company': {'company'},
+    'salary': {'salaries'},
+    'notes': {'locations', 'remote', 'remote_regions', 'employment_types', 'salaries', 'date_posted'},
+}
+
+
+def suggest(
+    details: JobDetails | None, *, url: str | None, found_at: str | None, from_ai: Collection[str] = ()
+) -> Suggestion:
+    """The form's values from a job's details. Nothing is guessed: what the posting doesn't say stays empty.
+
+    `from_ai` names the JobDetails fields the LLM filled; a form field made from any of them is marked 'ai'.
+    """
     details = details or JobDetails()
     values = {
         'role': _cut(details.title, MAX_ROLE),
@@ -87,7 +162,9 @@ def suggest(details: JobDetails | None, *, url: str, found_at: str | None, sourc
         'salary': yearly_salary(details.salaries),
         'notes': _cut(notes_for(details), MAX_NOTES),
     }
-    sources: dict[str, Source] = {name: source for name, value in values.items() if value is not None}
+    sources: dict[str, Source] = {
+        name: 'ai' if _MADE_FROM[name] & set(from_ai) else 'page' for name, value in values.items() if value is not None
+    }
     return Suggestion(url=url, found_at=_cut(found_at, MAX_FOUND_AT), sources=sources, **values)
 
 
