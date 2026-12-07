@@ -1,4 +1,5 @@
 from collections.abc import Callable, Iterator
+from typing import get_args
 
 import httpx
 import pytest
@@ -157,7 +158,7 @@ def test_non_standard_ports_are_refused() -> None:
 @pytest.mark.parametrize('address', ['127.0.0.1', '169.254.169.254', '10.0.0.5', '::ffff:127.0.0.1'])
 def test_hosts_that_resolve_to_private_addresses_are_refused(address: str) -> None:
     error = fails('https://internal.example.com/', 'blocked', dns={'internal.example.com': [address]})
-    assert 'private address' in error.message
+    assert 'private' not in error.message  # the user is only told the link can't be read
 
 
 def test_a_host_with_any_private_address_is_refused() -> None:
@@ -169,9 +170,9 @@ def test_an_ip_address_link_is_checked_like_a_host_name() -> None:
     fails('http://127.0.0.1/', 'blocked', dns={'127.0.0.1': ['127.0.0.1']})
 
 
-def test_unknown_hosts_are_unreachable() -> None:
-    fails('https://nowhere.example.com/', 'unreachable', dns={})
-    fails('https://empty.example.com/', 'unreachable', dns={'empty.example.com': []})
+def test_unknown_hosts_are_reported_as_no_such_site() -> None:
+    fails('https://nowhere.example.com/', 'no_such_site', dns={})
+    fails('https://empty.example.com/', 'no_such_site', dns={'empty.example.com': []})
 
 
 # Redirects
@@ -219,24 +220,40 @@ def test_a_redirect_to_another_scheme_is_refused() -> None:
 
 
 def test_redirects_are_capped() -> None:
-    error = fails(
+    fails(
         'https://jobs.example.com/loop',
-        'unreachable',
+        'bad_redirect',
         transport=serve(lambda r: httpx.Response(302, headers={'location': '/loop'})),
     )
-    assert 'too many' in error.message
 
 
 def test_a_redirect_without_a_location_is_an_error() -> None:
-    fails('https://jobs.example.com/', 'http_error', transport=serve(lambda r: httpx.Response(302)))
+    fails('https://jobs.example.com/', 'bad_redirect', transport=serve(lambda r: httpx.Response(302)))
 
 
 # Responses that aren't a readable page
 
 
-def test_error_statuses_are_reported_with_the_code() -> None:
-    error = fails('https://jobs.example.com/', 'http_error', transport=serve(lambda r: httpx.Response(403)))
-    assert '403' in error.message
+@pytest.mark.parametrize(
+    ('status', 'reason', 'message'),
+    [
+        (401, 'refused', 'This site doesn’t let other apps read its job pages.'),
+        (403, 'refused', 'This site doesn’t let other apps read its job pages.'),
+        (405, 'refused', 'This site doesn’t let other apps read its job pages.'),
+        (404, 'not_found', 'That page wasn’t found. The job may have been taken down.'),
+        (410, 'not_found', 'That page wasn’t found. The job may have been taken down.'),
+        (503, 'server_error', 'The site isn’t answering right now.'),
+        (400, 'http_error', 'We couldn’t read the job details from that page.'),
+    ],
+)
+def test_error_statuses(status: int, reason: str, message: str) -> None:
+    error = fails('https://jobs.example.com/', reason, transport=serve(lambda r: httpx.Response(status)))
+    assert error.status == status  # for the logs, not the user
+    assert error.message == message
+
+
+def test_every_reason_has_a_message() -> None:
+    assert set(fetch.MESSAGES) == set(get_args(fetch.FetchErrorReason))
 
 
 def test_only_web_pages_are_read() -> None:
@@ -321,7 +338,7 @@ def test_fetch_json_reports_broken_json() -> None:
     broken = serve(lambda r: httpx.Response(200, headers={'content-type': 'application/json'}, text='{"title": '))
     with pytest.raises(FetchError) as caught:
         fetch_json('https://api.example.com/', resolver=resolver({'api.example.com': [PUBLIC]}), transport=broken)
-    assert caught.value.reason == 'http_error'
+    assert caught.value.reason == 'bad_data'
 
 
 # Busy sites (429)
@@ -361,12 +378,12 @@ def test_a_site_still_busy_after_two_retries_is_left_alone(no_waiting: list[floa
     transport, sent = answers(429)
     error = fails('https://jobs.example.com/', 'busy', transport=transport)
     assert sent == [429, 429, 429]
-    assert 'Try again in a minute' in error.message
+    assert error.message == 'The site isn’t answering right now.'
 
 
 def test_other_errors_arent_retried(no_waiting: list[float]) -> None:
     transport, sent = answers(503)
-    fails('https://jobs.example.com/', 'http_error', transport=transport)
+    fails('https://jobs.example.com/', 'server_error', transport=transport)
     assert sent == [503]
     assert no_waiting == []
 

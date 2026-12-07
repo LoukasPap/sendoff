@@ -23,7 +23,7 @@ class Pages:
         self.asked.append(url)
         if url in self.known:
             return self.known[url]
-        raise FetchError('http_error', 'The site answered with an error (404).')
+        raise FetchError('not_found', 404)
 
 
 def no_api(url: str) -> object:
@@ -94,7 +94,7 @@ def test_when_the_api_fails_the_page_is_read_instead() -> None:
     url = 'https://job-boards.greenhouse.io/acme/jobs/1'
 
     def failing_api(link: str) -> object:
-        raise FetchError('http_error', 'The site answered with an error (404).')
+        raise FetchError('not_found', 404)
 
     result = read_structured(url, fetch_page=Pages(Page(url=url, html='<html>Apply</html>')), fetch_json=failing_api)
     assert result.found_at == 'Greenhouse'

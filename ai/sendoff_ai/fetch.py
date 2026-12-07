@@ -38,17 +38,51 @@ USER_AGENT = 'Mozilla/5.0 (compatible; SendoffBot/0.1; job-link autofill)'
 _SSL_CONTEXT = httpx.create_ssl_context()
 
 FetchErrorReason = Literal[
-    'invalid_url', 'blocked', 'unreachable', 'busy', 'http_error', 'not_html', 'too_large', 'too_slow'
-]
+    'invalid_url', 'blocked', 'no_such_site',
+    'refused', 'not_found',
+    'busy', 'server_error', 'too_slow', 'unreachable',
+    'not_html', 'too_large', 'bad_redirect', 'bad_data', 'http_error',
+]  # fmt: skip
+
+# What the user is told, by what they can do about it. The reason (and status) stays in the logs.
+_BAD_LINK = 'That link can’t be read. Check that it’s the job’s web address.'
+_NOT_ANSWERING = 'The site isn’t answering right now.'
+_UNREADABLE = 'We couldn’t read the job details from that page.'
+MESSAGES: dict[FetchErrorReason, str] = {
+    'invalid_url': _BAD_LINK,
+    'blocked': _BAD_LINK,  # a private address or an odd port; no need to say which
+    'no_such_site': _BAD_LINK,
+    'refused': 'This site doesn’t let other apps read its job pages.',
+    'not_found': 'That page wasn’t found. The job may have been taken down.',
+    'busy': _NOT_ANSWERING,
+    'server_error': _NOT_ANSWERING,
+    'too_slow': _NOT_ANSWERING,
+    'unreachable': _NOT_ANSWERING,
+    'not_html': _UNREADABLE,
+    'too_large': _UNREADABLE,
+    'bad_redirect': _UNREADABLE,
+    'bad_data': _UNREADABLE,
+    'http_error': _UNREADABLE,
+}
+# The site's answers that have a reason of their own; other 5xx are server_error, other 4xx http_error.
+_STATUS_REASONS: dict[int, FetchErrorReason] = {
+    401: 'refused',
+    403: 'refused',
+    405: 'refused',  # xe.gr's answer to AWS addresses
+    404: 'not_found',
+    410: 'not_found',
+    429: 'busy',
+}
 
 
 class FetchError(Exception):
-    """Why a page couldn't be fetched. `reason` is for code and logs, the message is safe to show the user."""
+    """Why a page couldn't be fetched. `reason` and `status` are for code and logs, `message` is for the user."""
 
-    def __init__(self, reason: FetchErrorReason, message: str) -> None:
-        super().__init__(message)
+    def __init__(self, reason: FetchErrorReason, status: int | None = None) -> None:
         self.reason = reason
-        self.message = message
+        self.status = status
+        self.message = MESSAGES[reason]
+        super().__init__(self.message)
 
 
 @dataclass(frozen=True)
@@ -87,7 +121,7 @@ def fetch_json(url: str, *, resolver: Resolver = resolve, transport: httpx.BaseT
     try:
         return json.loads(text)
     except ValueError as error:
-        raise FetchError('http_error', 'The site sent data that couldn’t be read.') from error
+        raise FetchError('bad_data') from error
 
 
 def _fetch_with_retries(
@@ -119,22 +153,22 @@ def _fetch(
             try:
                 response = client.send(request, stream=True)
             except httpx.TimeoutException as error:
-                raise FetchError('too_slow', 'The page took too long to answer.') from error
+                raise FetchError('too_slow') from error
             except httpx.HTTPError as error:
-                raise FetchError('unreachable', 'Couldn’t reach that page.') from error
+                raise FetchError('unreachable') from error
 
             try:
                 if response.is_redirect:
                     location = response.headers.get('location')
                     if not location:
-                        raise FetchError('http_error', 'The page redirected nowhere.')
+                        raise FetchError('bad_redirect')
                     url = urljoin(url, location)
                     continue
                 return url, _read_text(response, deadline, types)
             finally:
                 response.close()
 
-    raise FetchError('unreachable', 'The page redirected too many times.')
+    raise FetchError('bad_redirect')
 
 
 def _pinned_request(client: httpx.Client, url: str, resolver: Resolver, types: tuple[str, ...]) -> httpx.Request:
@@ -143,25 +177,25 @@ def _pinned_request(client: httpx.Client, url: str, resolver: Resolver, types: t
         parts = urlsplit(url)
         port = parts.port
     except ValueError as error:
-        raise FetchError('invalid_url', 'That doesn’t look like a link.') from error
+        raise FetchError('invalid_url') from error
 
     scheme, host = parts.scheme.lower(), parts.hostname
     if scheme not in PORTS or not host:
-        raise FetchError('invalid_url', 'Only http:// and https:// links can be read.')
+        raise FetchError('invalid_url')
     if parts.username or parts.password:
-        raise FetchError('invalid_url', 'Links with a user name or password can’t be read.')
+        raise FetchError('invalid_url')
     if port is not None and port != PORTS[scheme]:
-        raise FetchError('blocked', 'Only links on the standard web ports can be read.')
+        raise FetchError('blocked')
 
     try:
         addresses = list(resolver(host, PORTS[scheme]))
     except (OSError, UnicodeError) as error:
-        raise FetchError('unreachable', 'Couldn’t find that site.') from error
+        raise FetchError('no_such_site') from error
     if not addresses:
-        raise FetchError('unreachable', 'Couldn’t find that site.')
+        raise FetchError('no_such_site')
     # All of them, not just the first: otherwise a host could list one public and one private address.
     if not all(is_public(address) for address in addresses):
-        raise FetchError('blocked', 'That link points to a private address, so it can’t be read.')
+        raise FetchError('blocked')
 
     pinned = httpx.URL(url).copy_with(host=addresses[0])
     headers = {
@@ -175,32 +209,32 @@ def _pinned_request(client: httpx.Client, url: str, resolver: Resolver, types: t
 
 
 def _read_text(response: httpx.Response, deadline: float, types: tuple[str, ...]) -> str:
-    if response.status_code == 429:
-        raise FetchError('busy', 'The site is getting too many requests right now. Try again in a minute.')
-    if response.status_code >= 400:
-        raise FetchError('http_error', f'The site answered with an error ({response.status_code}).')
+    status = response.status_code
+    if status >= 400:
+        reason = _STATUS_REASONS.get(status) or ('server_error' if status >= 500 else 'http_error')
+        raise FetchError(reason, status)
 
     content_type = response.headers.get('content-type', '').split(';')[0].strip().lower()
     if content_type and content_type not in types:
-        raise FetchError('not_html', 'That link isn’t a web page.')
+        raise FetchError('not_html')
 
     declared = response.headers.get('content-length')
     if declared and declared.isdigit() and int(declared) > MAX_BYTES:
-        raise FetchError('too_large', 'The page is too large to read.')
+        raise FetchError('too_large')
 
     body = bytearray()
     try:
         for chunk in response.iter_bytes():
             body += chunk
             if len(body) > MAX_BYTES:
-                raise FetchError('too_large', 'The page is too large to read.')
+                raise FetchError('too_large')
             # httpx's timeout is per read, so a page trickling in slowly needs an overall deadline too.
             if time.monotonic() > deadline:
-                raise FetchError('too_slow', 'The page took too long to answer.')
+                raise FetchError('too_slow')
     except httpx.TimeoutException as error:
-        raise FetchError('too_slow', 'The page took too long to answer.') from error
+        raise FetchError('too_slow') from error
     except httpx.HTTPError as error:
-        raise FetchError('unreachable', 'The connection broke while reading the page.') from error
+        raise FetchError('unreachable') from error
 
     return bytes(body).decode(_codec(response.charset_encoding), errors='replace')
 
