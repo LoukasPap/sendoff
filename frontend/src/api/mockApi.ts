@@ -68,6 +68,7 @@ export async function mockAutofill({ url, text }: AutofillInput): Promise<Autofi
       role: 'Senior Software Engineer',
       company: 'Northwind Logistics',
       salary: 62000,
+      salaryMax: 74000,
       foundAt: url ? 'LinkedIn' : null,
       notes: 'Location: Athens, Greece\nType: Full-time\nHybrid, two days in the office',
       sources: { role: 'page', company: 'page', salary: 'ai', foundAt: 'page', notes: 'ai' },

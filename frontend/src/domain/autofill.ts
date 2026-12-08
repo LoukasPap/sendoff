@@ -20,8 +20,10 @@ export interface AutofillSuggestion {
   url: string | null
   role: string | null
   company: string | null
-  /** A whole yearly amount in EUR. */
+  /** A whole yearly amount in EUR; the lower end of a range. */
   salary: number | null
+  /** The upper end of a range. */
+  salaryMax?: number | null
   foundAt: string | null
   notes: string | null
   /** Where each filled field came from: the site's own data, or the AI. */
@@ -115,7 +117,7 @@ export function prefillFrom(row: AutofillRow): DraftPrefill {
     role: suggestion?.role ?? '',
     company: suggestion?.company ?? '',
     salary: suggestion?.salary == null ? '' : String(suggestion.salary),
-    salaryMax: '',
+    salaryMax: suggestion?.salaryMax == null ? '' : String(suggestion.salaryMax),
     status: 'Applied',
     foundAt: suggestion?.foundAt ?? '',
     notes: suggestion?.notes ?? '',
