@@ -4,10 +4,9 @@ from typing import Any
 import httpx
 import openai
 import pytest
-from langchain_core.messages import AIMessage
 
 from sendoff_ai.autofill import ai
-from sendoff_ai.autofill.ai import Extracted, extract, mentions_money, page_text
+from sendoff_ai.autofill.ai import extract, mentions_money, page_text
 from sendoff_ai.autofill.jobposting import JobDetails, Salary
 from sendoff_ai.autofill.suggest import (
     AI_MAX_SECONDS,
@@ -18,58 +17,7 @@ from sendoff_ai.autofill.suggest import (
     autofill_text,
 )
 from sendoff_ai.fetch import Page
-
-
-def answer(**fields: Any) -> Extracted:
-    """An LLM answer: a job posting with nothing filled, plus `fields`."""
-    empty = {
-        'is_job_posting': True,
-        'title': None,
-        'company': None,
-        'locations': [],
-        'remote': False,
-        'employment_types': [],
-        'salaries': [],
-    }
-    return Extracted.model_validate(empty | fields)
-
-
-def pay(low: float, high: float, **fields: Any) -> dict[str, Any]:
-    return {'min': low, 'max': high, 'currency': None, 'period': None, 'label': None} | fields
-
-
-class FakeModel:
-    """Stands in for the chat model: answers with `parsed`, or raises `error`, and records what it was asked."""
-
-    def __init__(self, parsed: Extracted | None = None, *, error: Exception | None = None) -> None:
-        self.parsed = parsed
-        self.error = error
-        self.calls: list[list[tuple[str, str]]] = []
-        self.timeouts: list[float] = []
-
-    def __call__(self, seconds: float) -> 'FakeModel':  # as a ModelFor
-        self.timeouts.append(seconds)
-        return self
-
-    def with_structured_output(self, schema: type, **options: Any) -> 'FakeModel':
-        assert schema is Extracted
-        assert options == {'method': 'json_schema', 'strict': True, 'include_raw': True}
-        return self
-
-    def invoke(self, messages: list[tuple[str, str]]) -> dict[str, Any]:
-        self.calls.append(messages)
-        if self.error:
-            raise self.error
-        raw = AIMessage(
-            content='',
-            usage_metadata={'input_tokens': 900, 'output_tokens': 120, 'total_tokens': 1020},
-            response_metadata={'model_name': 'openai/gpt-oss-120b'},
-        )
-        return {'raw': raw, 'parsed': self.parsed, 'parsing_error': None}
-
-
-REQUEST = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
-
+from tests.fakes import REQUEST, FakeModel, answer, pay
 
 # The page as text
 
@@ -309,9 +257,9 @@ def test_the_llm_is_skipped_when_too_little_time_is_left() -> None:
     assert model.calls == []
 
 
-def test_the_llm_gets_only_the_time_left() -> None:
+def test_the_llm_gets_only_the_time_left_in_whole_seconds() -> None:
     model = FakeModel(answer())
-    times = iter([0.0, AUTOFILL_SECONDS - 5.0])
+    times = iter([0.0, AUTOFILL_SECONDS - 5.7])
     autofill_link(
         'https://acme.example/jobs/1',
         model_for=model,  # type: ignore[arg-type]

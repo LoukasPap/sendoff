@@ -43,6 +43,7 @@ def test_reads_the_page_data_of_a_known_site() -> None:
     assert result.found_at == 'Lever'
     assert result.details is not None
     assert result.details.title == 'Backend Engineer'
+    assert result.via == 'page_data'
     assert result.page is not None  # kept for the LLM step
 
 
@@ -63,6 +64,7 @@ def test_linkedin_links_are_read_from_the_job_card() -> None:
     assert result.found_at == 'LinkedIn'
     assert result.details is not None
     assert (result.details.title, result.details.company) == ('Backend Engineer', 'Acme')
+    assert result.via == 'site_markup'
     assert result.page is not None  # its description is there for the LLM step
 
 
@@ -87,6 +89,7 @@ def test_greenhouse_is_read_from_its_api_without_fetching_the_page() -> None:
     assert result.found_at == 'Greenhouse'
     assert result.details is not None
     assert result.details.company == 'Acme'
+    assert result.via == 'api'
     assert result.page is None
 
 
@@ -99,6 +102,7 @@ def test_when_the_api_fails_the_page_is_read_instead() -> None:
     result = read_structured(url, fetch_page=Pages(Page(url=url, html='<html>Apply</html>')), fetch_json=failing_api)
     assert result.found_at == 'Greenhouse'
     assert result.details is None
+    assert result.via is None  # nothing found
     assert result.page is not None
 
 

@@ -3,6 +3,7 @@
 A link is read without the LLM first (the site's API, else its page); the LLM only fills what that left empty.
 """
 
+import math
 import time
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, fields, replace
@@ -10,10 +11,12 @@ from typing import Literal
 
 from sendoff_ai.autofill.ai import Extraction, ModelFor, cut_text, extract, mentions_money, page_text
 from sendoff_ai.autofill.jobposting import JobDetails, Salary, read_html
-from sendoff_ai.autofill.sites import site_for
+from sendoff_ai.autofill.sites import link_to_read, site_for
 from sendoff_ai.fetch import FetchError, Page, fetch_json, fetch_page
 
 Source = Literal['page', 'ai']
+# Which reader found the job without the LLM: the site's API, the page's JobPosting data, or the site's own markup.
+Via = Literal['api', 'page_data', 'site_markup']
 
 # The application's limits (backend/src/schemas.ts), so a suggestion always saves.
 MAX_ROLE = MAX_COMPANY = 200
@@ -58,6 +61,7 @@ class Structured:
     found_at: str
     details: JobDetails | None
     page: Page | None
+    via: Via | None = None
 
 
 def read_structured(
@@ -68,7 +72,7 @@ def read_structured(
 ) -> Structured:
     """Raises FetchError when the page can't be read; its message is safe to show."""
     site = site_for(url)
-    link = site.rewrite(url) if site and site.rewrite else url
+    link = link_to_read(url)
 
     if site and site.read_api:
         try:
@@ -76,24 +80,26 @@ def read_structured(
         except FetchError:
             details = None  # the page may still work
         if details and details.title:
-            return Structured(found_at=site.name, details=details, page=None)
+            return Structured(found_at=site.name, details=details, page=None, via='api')
 
     page = fetch_page(link)
     parsed = read_html(page.html)
     site = site or site_for(page.url)  # a short link may land on a known site
     details = parsed.posting
+    via: Via = 'page_data'
     if not details and site and site.read_page:
-        details = site.read_page(page.html)
+        details, via = site.read_page(page.html), 'site_markup'
     found_at = site.name if site else (parsed.site_name or 'Company website')
-    return Structured(found_at=found_at, details=details, page=page)
+    return Structured(found_at=found_at, details=details, page=page, via=via if details else None)
 
 
 @dataclass(frozen=True)
 class Autofill:
-    """The suggestion, and how the LLM went for the logs: `ai` is None when it wasn't needed."""
+    """The suggestion, and for the logs which reader found the job and how the LLM went (None when not needed)."""
 
     suggestion: Suggestion
     ai: Extraction | None = None
+    via: Via | None = None
 
 
 def autofill_link(
@@ -116,9 +122,10 @@ def autofill_link(
             if left < AI_MIN_SECONDS:
                 ai = Extraction(None, error='no_time')
             else:
-                ai = extract(text, model_for(min(AI_MAX_SECONDS, left)))
+                # Whole seconds: LangChain keeps an HTTP client per timeout, so a few values keep reusing them.
+                ai = extract(text, model_for(min(AI_MAX_SECONDS, math.floor(left))))
     merged, from_ai = merge(details, ai.details if ai else None)
-    return Autofill(suggest(merged, url=url, found_at=found.found_at, from_ai=from_ai), ai)
+    return Autofill(suggest(merged, url=url, found_at=found.found_at, from_ai=from_ai), ai, found.via)
 
 
 def autofill_text(text: str, *, url: str | None, model_for: ModelFor) -> Autofill:

@@ -33,6 +33,17 @@ uv run python -m sendoff_ai.llm_check --models    # the models the provider serv
 
 The tests never call a real model.
 
+## Autofill
+
+`POST /ai/autofill` takes `{"url": …}` or `{"text": …, "url"?: …}` and answers with values for the new-application form. A link is read without the LLM first (the site's API, the page's JobPosting data, or the site's own markup); the LLM only fills what that left empty. Pasted text goes straight to the LLM. When no role was found, the answer has a `message` saying why and `paste: true`, so the form can ask for the job's text.
+
+Each call writes one JSON line to stdout (CloudWatch on AWS): the site, which reader found the job, the fields found, the fetch error, the LLM's tokens and time. The link is logged only when reading it failed; the page, the pasted text and the user never are. To try it by hand:
+
+```bash
+uv run python -m sendoff_ai.autofill_check LINK [LINK ...]
+uv run python -m sendoff_ai.autofill_check --text job.txt [--url LINK]
+```
+
 ## Commands
 
 | Command | What it does |
@@ -47,7 +58,11 @@ The tests never call a real model.
 
 ```
 sendoff_ai/
-  app.py          FastAPI app and routes
+  app.py          FastAPI app and the health route
+  autofill_api.py POST /ai/autofill and its log line
+  autofill/       reading a job: site APIs, JobPosting data, site markup, the LLM step
+  autofill_check.py  command-line autofill on links or text
+  fetch.py        fetching job pages safely (public addresses only, size and time limits)
   auth.py         who is calling: Cognito access tokens, or x-dev-user-id with AUTH_MODE=dev
   errors.py       JSON errors in the Node API's shape
   config.py       settings from the environment

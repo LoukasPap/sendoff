@@ -47,7 +47,7 @@ FetchErrorReason = Literal[
 # What the user is told, by what they can do about it. The reason (and status) stays in the logs.
 _BAD_LINK = 'That link can’t be read. Check that it’s the job’s web address.'
 _NOT_ANSWERING = 'The site isn’t answering right now.'
-_UNREADABLE = 'We couldn’t read the job details from that page.'
+UNREADABLE = 'We couldn’t read the job details from that page.'
 MESSAGES: dict[FetchErrorReason, str] = {
     'invalid_url': _BAD_LINK,
     'blocked': _BAD_LINK,  # a private address or an odd port; no need to say which
@@ -58,11 +58,11 @@ MESSAGES: dict[FetchErrorReason, str] = {
     'server_error': _NOT_ANSWERING,
     'too_slow': _NOT_ANSWERING,
     'unreachable': _NOT_ANSWERING,
-    'not_html': _UNREADABLE,
-    'too_large': _UNREADABLE,
-    'bad_redirect': _UNREADABLE,
-    'bad_data': _UNREADABLE,
-    'http_error': _UNREADABLE,
+    'not_html': UNREADABLE,
+    'too_large': UNREADABLE,
+    'bad_redirect': UNREADABLE,
+    'bad_data': UNREADABLE,
+    'http_error': UNREADABLE,
 }
 # The site's answers that have a reason of their own; other 5xx are server_error, other 4xx http_error.
 _STATUS_REASONS: dict[int, FetchErrorReason] = {

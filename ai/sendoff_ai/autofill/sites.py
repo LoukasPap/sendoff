@@ -252,6 +252,12 @@ SITES: tuple[Site, ...] = (
 )
 
 
+def link_to_read(url: str) -> str:
+    """The link autofill reads for `url`: the one its site's `rewrite` gives, if it has one."""
+    site = site_for(url)
+    return site.rewrite(url) if site and site.rewrite else url
+
+
 def site_for(url: str) -> Site | None:
     try:
         host = (urlsplit(url).hostname or '').lower()
