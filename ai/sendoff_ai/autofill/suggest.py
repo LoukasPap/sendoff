@@ -24,6 +24,10 @@ MAX_FOUND_AT = 500
 MAX_NOTES = 10_000
 # A salary without a stated period is taken as yearly only from this amount up; below it, it's likely hourly or monthly.
 LIKELY_YEARLY = 10_000
+# Only pay in these currencies fills the salary fields (None: not stated); other pay is left to the notes.
+FORM_CURRENCIES = frozenset({'EUR', None})
+# How many times a year pay is made, for the periods the salary fields take. Hourly, daily, weekly: notes only.
+TIMES_A_YEAR = {'year': 1, 'month': 12}
 # Time for a whole link autofill: the Lambda has 29 s, and needs a moment to answer.
 AUTOFILL_SECONDS = 26.0
 # The LLM gets at most this long, and isn't asked at all with less than AI_MIN_SECONDS left.
@@ -48,7 +52,8 @@ class Suggestion:
     url: str | None
     role: str | None = None
     company: str | None = None
-    salary: int | None = None
+    salary: int | None = None  # yearly; the low end of a range
+    salary_max: int | None = None  # the high end, only when it's above `salary`
     found_at: str | None = None
     notes: str | None = None
     sources: dict[str, Source] = field(default_factory=dict)
@@ -161,26 +166,37 @@ def suggest(
     """The form's values from a job's details. Nothing is guessed: what the posting doesn't say stays empty.
 
     `from_ai` names the JobDetails fields the LLM filled; a form field made from any of them is marked 'ai'.
+    `sources['salary']` covers both salary fields.
     """
     details = details or JobDetails()
+    salary, salary_max = yearly_salary(details.salaries)
     values = {
         'role': _cut(details.title, MAX_ROLE),
         'company': _cut(details.company, MAX_COMPANY),
-        'salary': yearly_salary(details.salaries),
+        'salary': salary,
         'notes': _cut(notes_for(details), MAX_NOTES),
     }
     sources: dict[str, Source] = {
         name: 'ai' if _MADE_FROM[name] & set(from_ai) else 'page' for name, value in values.items() if value is not None
     }
-    return Suggestion(url=url, found_at=_cut(found_at, MAX_FOUND_AT), sources=sources, **values)
+    return Suggestion(url=url, found_at=_cut(found_at, MAX_FOUND_AT), salary_max=salary_max, sources=sources, **values)
 
 
-def yearly_salary(salaries: tuple[Salary, ...]) -> int | None:
-    """The lower end of the first yearly salary. Pay per hour or month is left for the notes, not converted."""
+def yearly_salary(salaries: tuple[Salary, ...]) -> tuple[int | None, int | None]:
+    """The first salary the fields can take, as yearly (low, high); high is None unless above low.
+
+    Only yearly or monthly pay (monthly times 12) in euros or no stated currency. Pay per hour, day or week, or in
+    another currency, stays in the notes only. Without a period, an amount is yearly only from LIKELY_YEARLY up.
+    """
     for salary in salaries:
-        if salary.period == 'year' or (salary.period is None and salary.min >= LIKELY_YEARLY):
-            return round(salary.min)
-    return None
+        if salary.currency not in FORM_CURRENCIES:
+            continue
+        period = salary.period or ('year' if salary.min >= LIKELY_YEARLY else None)
+        times = TIMES_A_YEAR.get(period) if period else None
+        if times:
+            low, high = round(salary.min * times), round(salary.max * times)
+            return low, (high if high > low else None)
+    return None, None
 
 
 def notes_for(details: JobDetails) -> str | None:

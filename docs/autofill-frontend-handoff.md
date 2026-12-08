@@ -86,10 +86,11 @@ Reading a link or text always answers **200**, also when nothing could be read:
     "url": "https://www.linkedin.com/jobs/view/4485092208/",
     "role": "Senior Software Engineer",
     "company": "Bally's Intralot",
-    "salary": null,
+    "salary": 27600,
+    "salaryMax": 39600,
     "foundAt": "LinkedIn",
     "notes": "Location: Athens, Attiki, Greece\nType: Full-time\nSalary: EUR 2,300–3,300 per month (Base pay range)",
-    "sources": { "role": "page", "company": "page", "notes": "page" }
+    "sources": { "role": "page", "company": "page", "salary": "page", "notes": "page" }
   },
   "message": null,
   "paste": false,
@@ -97,8 +98,13 @@ Reading a link or text always answers **200**, also when nothing could be read:
 }
 ```
 
-- Every field can be `null`: nothing was found for it. `salary` is a whole yearly number; monthly or hourly pay stays in `notes` and `salary` is `null`. The values always fit the form's limits.
-- `sources` names each filled field: `"page"` came from the site's own data, `"ai"` was read by the LLM.
+- Every field can be `null`: nothing was found for it. The values always fit the form's limits.
+- `salary` and `salaryMax` are whole **yearly** amounts: the low and high end of the first pay the posting states that the fields can take.
+  - Yearly pay as stated; monthly pay times 12 (above: EUR 2,300–3,300 a month).
+  - `salaryMax` is `null` for a single amount, and otherwise always above `salary`.
+  - Only pay in **EUR or with no currency stated** fills them. Pay in USD, GBP and others, and hourly, daily or weekly pay, leave both `null` and appear in `notes` only.
+  - `notes` always keeps every salary as the posting states it.
+- `sources` names each filled field: `"page"` came from the site's own data, `"ai"` was read by the LLM. `sources.salary` covers both `salary` and `salaryMax`; there's no `sources.salaryMax`.
 - `paste: true` means no role was found. Whatever else was found is still in `suggestion`.
 - `busy: true` means no role was found because our LLM provider was at its limit, not because of the link or the text: the same request will likely work in a minute. It's only ever true together with `paste: true`. Use it for the queue's retries, never the message text.
 - `message` is plain text to show as is, `null` when a role was found. The possible messages:

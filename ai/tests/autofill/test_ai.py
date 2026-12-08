@@ -228,7 +228,9 @@ def test_the_llm_fills_only_whats_missing() -> None:
     result = autofill_link('https://acme.example/jobs/1', model_for=model, read=read_as(found(details, page)))  # type: ignore[arg-type]
 
     suggestion = result.suggestion
-    assert (suggestion.role, suggestion.company, suggestion.salary) == ('Senior Backend Engineer', 'Acme', 90000)
+    assert (suggestion.role, suggestion.company) == ('Senior Backend Engineer', 'Acme')
+    assert (suggestion.salary, suggestion.salary_max) == (90000, 120000)
+    # One source for both salary fields.
     assert suggestion.sources == {'role': 'page', 'company': 'page', 'salary': 'ai', 'notes': 'ai'}
     assert suggestion.notes == 'Location: Athens\nSalary: EUR 90,000–120,000 per year'
 

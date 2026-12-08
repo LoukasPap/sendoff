@@ -142,7 +142,7 @@ def test_suggests_every_field_the_posting_has() -> None:
         remote=True,
         remote_regions=('United States',),
         employment_types=('FULL_TIME',),
-        salaries=(Salary(min=207000, max=285000, currency='USD', period='year'),),
+        salaries=(Salary(min=207000, max=285000, currency='EUR', period='year'),),
         date_posted='2026-11-05',
     )
     assert suggest(details, url='https://jobs.ashbyhq.com/openai/1', found_at='Ashby') == Suggestion(
@@ -150,11 +150,12 @@ def test_suggests_every_field_the_posting_has() -> None:
         role='Technical Program Manager',
         company='OpenAI',
         salary=207000,
+        salary_max=285000,
         found_at='Ashby',
         notes=(
             'Location: Remote (United States); San Francisco, California, United States\n'
             'Type: Full-time\n'
-            'Salary: USD 207,000–285,000 per year\n'
+            'Salary: EUR 207,000–285,000 per year\n'
             'Posted: 2026-11-05'
         ),
         sources={'role': 'page', 'company': 'page', 'salary': 'page', 'notes': 'page'},
@@ -165,6 +166,7 @@ def test_missing_details_stay_empty() -> None:
     suggestion = suggest(JobDetails(title='Engineer'), url='https://x.example/1', found_at='Company website')
     assert suggestion.company is None
     assert suggestion.salary is None
+    assert suggestion.salary_max is None
     assert suggestion.notes is None
     assert suggestion.sources == {'role': 'page'}
     assert suggest(None, url='https://x.example/1', found_at=None).sources == {}
@@ -181,20 +183,48 @@ def test_long_values_are_cut_to_what_the_app_accepts() -> None:
 @pytest.mark.parametrize(
     ('salaries', 'expected'),
     [
-        ((Salary(min=50000.4, max=60000, period='year'),), 50000),
-        # Hourly and monthly pay isn't converted: the salary stays empty and the notes say it.
-        ((Salary(min=30, max=45, period='hour'),), None),
-        ((Salary(min=4000, max=5000, period='month'),), None),
+        ((Salary(min=50000.4, max=60000, period='year'),), (50000, 60000)),
+        ((Salary(min=50000, max=60000, currency='EUR', period='year'),), (50000, 60000)),
+        # A single amount has no maximum.
+        ((Salary(min=50000, max=50000, period='year'),), (50000, None)),
+        # Monthly pay is made yearly.
+        ((Salary(min=2300, max=3300, currency='EUR', period='month'),), (27600, 39600)),
+        # Hourly, daily and weekly pay isn't converted: the fields stay empty and the notes say it.
+        ((Salary(min=30, max=45, period='hour'),), (None, None)),
+        ((Salary(min=900, max=1100, period='week'),), (None, None)),
+        # Pay in another currency stays in the notes, even yearly.
+        ((Salary(min=207000, max=285000, currency='USD', period='year'),), (None, None)),
+        ((Salary(min=4000, max=5000, currency='GBP', period='month'),), (None, None)),
         # Without a period, a large amount is yearly and a small one is left alone.
-        ((Salary(min=70000, max=70000),), 70000),
-        ((Salary(min=35, max=35),), None),
-        # The first yearly one wins, even after an hourly one.
-        ((Salary(min=30, max=45, period='hour'), Salary(min=80000, max=90000, period='year')), 80000),
-        ((), None),
+        ((Salary(min=70000, max=70000),), (70000, None)),
+        ((Salary(min=35, max=35),), (None, None)),
+        # The first one the fields can take wins, after hourly or foreign pay.
+        ((Salary(min=30, max=45, period='hour'), Salary(min=80000, max=90000, period='year')), (80000, 90000)),
+        (
+            (Salary(min=100000, max=120000, currency='USD', period='year'), Salary(85000, 95000, 'EUR', 'year')),
+            (85000, 95000),
+        ),
+        ((), (None, None)),
     ],
 )
-def test_yearly_salary(salaries: tuple[Salary, ...], expected: int | None) -> None:
+def test_yearly_salary(salaries: tuple[Salary, ...], expected: tuple[int | None, int | None]) -> None:
     assert yearly_salary(salaries) == expected
+
+
+def test_foreign_pay_stays_in_the_notes_only() -> None:
+    details = JobDetails(title='Engineer', salaries=(Salary(min=207000, max=285000, currency='USD', period='year'),))
+    suggestion = suggest(details, url='u', found_at=None)
+    assert (suggestion.salary, suggestion.salary_max) == (None, None)
+    assert suggestion.notes == 'Salary: USD 207,000–285,000 per year'
+    assert suggestion.sources == {'role': 'page', 'notes': 'page'}
+
+
+def test_monthly_pay_fills_the_fields_and_the_notes_keep_it_as_stated() -> None:
+    details = JobDetails(title='Engineer', salaries=(Salary(min=2300, max=3300, currency='EUR', period='month'),))
+    suggestion = suggest(details, url='u', found_at=None)
+    assert (suggestion.salary, suggestion.salary_max) == (27600, 39600)
+    assert suggestion.notes == 'Salary: EUR 2,300–3,300 per month'
+    assert suggestion.sources == {'role': 'page', 'salary': 'page', 'notes': 'page'}
 
 
 def test_notes_list_every_salary_with_its_label() -> None:

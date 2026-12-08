@@ -40,7 +40,7 @@ def main() -> int:
 
 def show(result: Autofill, started: float) -> None:
     suggestion = result.suggestion
-    for name in ('role', 'company', 'salary', 'found_at'):
+    for name in ('role', 'company', 'salary', 'salary_max', 'found_at'):
         value = getattr(suggestion, name)
         source = suggestion.sources.get(name)
         print(f'  {name:<9} {value!s:<50} {f"({source})" if source else ""}')

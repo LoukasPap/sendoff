@@ -48,7 +48,8 @@ class SuggestionOut(BaseModel):
     url: str | None
     role: str | None
     company: str | None
-    salary: int | None
+    salary: int | None  # yearly, in euros; the low end of a range
+    salary_max: int | None  # the high end, only when above `salary`; `sources['salary']` covers both
     found_at: str | None
     notes: str | None
     # Where each filled field came from; the form marks 'ai' ones for the user to check.
