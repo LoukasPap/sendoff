@@ -7,9 +7,17 @@
 //   loading      the initial load never finishes (loading state)
 //   load-error   the first load fails; "Retry" succeeds
 //   save-error   the first attempt of every save, archive and delete fails; "Retry" succeeds
+//
+// Every scenario also fakes autofill. A word in the pasted link or description picks the outcome:
+//   indeed   (link only) the page can't be read, so the description is asked for
+//   busy     the AI is at its limit, so the row retries
+//   broken   autofill itself fails
+//   expired  the session has ended
+//   anything else is filled in, partly by "AI"
 
 import { seedApplications } from '../data/seed'
 import { DEFAULT_BOARD_SETTINGS, parseBoardSettings, type BoardSettings } from '../domain/boardSettings'
+import type { AutofillAnswer, AutofillInput } from '../domain/autofill'
 import { assignIds, historyProblem, withDerived } from '../domain/statusHistory'
 import type { Application, ApplicationDraft } from '../domain/types'
 import { checkedSalary } from './checkedSalary'
@@ -39,6 +47,36 @@ function checkedHistory(patch: Partial<ApplicationDraft>): Partial<ApplicationDr
   if (!patch.statusHistory) return patch
   if (historyProblem(patch.statusHistory)) throw new ApiError('The server rejected the request.', 400)
   return { ...patch, statusHistory: assignIds(patch.statusHistory, () => crypto.randomUUID()) }
+}
+
+const AUTOFILL_DELAY = 4000
+
+export async function mockAutofill({ url, text }: AutofillInput): Promise<AutofillAnswer> {
+  await wait(AUTOFILL_DELAY)
+  const words = `${url ?? ''} ${text ?? ''}`.toLowerCase()
+  if (words.includes('broken')) throw new ApiError('The server rejected the request.', 500)
+  if (words.includes('expired')) throw new ApiError('The server rejected the request.', 401)
+
+  const empty = { url: url ?? null, role: null, company: null, salary: null, foundAt: null, notes: null, sources: {} }
+  const unread = (message: string, busy = false): AutofillAnswer => ({ suggestion: empty, message, paste: true, busy })
+  if (words.includes('busy')) return unread('Autofill is busy right now. Try again in a minute.', true)
+  if (!text && words.includes('indeed')) return unread('This site doesn’t let other apps read its job pages.')
+
+  return {
+    suggestion: {
+      url: url ?? null,
+      role: 'Senior Software Engineer',
+      company: 'Northwind Logistics',
+      salary: 62000,
+      salaryMax: 74000,
+      foundAt: url ? 'LinkedIn' : null,
+      notes: 'Location: Athens, Greece\nType: Full-time\nHybrid, two days in the office',
+      sources: { role: 'page', company: 'page', salary: 'ai', foundAt: 'page', notes: 'ai' },
+    },
+    message: null,
+    paste: false,
+    busy: false,
+  }
 }
 
 export const mockApi: Api = {

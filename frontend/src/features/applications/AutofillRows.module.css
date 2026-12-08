@@ -1,0 +1,144 @@
+.cell {
+  padding: 0;
+}
+
+/* Stays in view while the table scrolls sideways. */
+.sticky {
+  position: sticky;
+  left: 0;
+  width: 100cqw;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  border-bottom: 1px solid var(--border);
+}
+
+/* Tinted until there is something to review. */
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 64px;
+  padding: 10px 16px;
+  background: var(--primary-soft);
+}
+
+.ready {
+  background: none;
+}
+
+.main {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.company {
+  color: var(--muted);
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.badgeFailed {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+}
+
+.remove:hover {
+  background: var(--hover);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 320px;
+}
+
+.track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--primary-tint);
+}
+
+/* Fast at first, then ever slower, and never full before the answer. */
+.bar {
+  width: 100%;
+  height: 100%;
+  background: var(--field-edited);
+  transform-origin: left;
+  animation: creep 26s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+
+.full {
+  animation: none;
+  transition: transform 0.2s;
+  transform: scaleX(1);
+}
+
+@keyframes creep {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(0.95);
+  }
+}

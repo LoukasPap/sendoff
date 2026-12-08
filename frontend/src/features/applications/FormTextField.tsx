@@ -1,4 +1,5 @@
 import { FIELD_LABELS, type FieldKey } from '../../domain/types'
+import { AiMark } from './AiMark'
 import styles from './ApplicationForm.module.css'
 
 /** The salary has its own inputs, see SalaryRangeInputs. */
@@ -29,12 +30,14 @@ interface FormTextFieldProps {
   /** Editing: the value differs from the saved one. */
   edited: boolean
   readOnly: boolean
+  /** The AI filled the value, and it hasn't been edited since. */
+  ai?: boolean
   className?: string
   onChange: (value: string) => void
 }
 
 /** One labelled text field of ApplicationForm: an input, or a textarea for notes. */
-export function FormTextField({ field, id, value, error, showRequired, edited, readOnly, className = '', onChange }: FormTextFieldProps) {
+export function FormTextField({ field, id, value, error, showRequired, edited, readOnly, ai, className = '', onChange }: FormTextFieldProps) {
   const errorId = `${id}-error`
   const required = REQUIRED.includes(field)
   const common = {
@@ -50,10 +53,13 @@ export function FormTextField({ field, id, value, error, showRequired, edited, r
   }
   return (
     <div className={`${styles.field} ${className}`}>
-      <label htmlFor={id} className={styles.label}>
-        {LABELS[field]}
-        {showRequired && required && ' *'}
-      </label>
+      <div className={styles.labelRow}>
+        <label htmlFor={id} className={styles.label}>
+          {LABELS[field]}
+          {showRequired && required && ' *'}
+        </label>
+        {ai && <AiMark />}
+      </div>
       {field === 'notes' ? (
         <textarea {...common} onChange={(event) => onChange(event.target.value)} />
       ) : (

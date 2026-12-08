@@ -1,8 +1,10 @@
 import { Fragment } from 'react'
 import { pluralise } from '../../lib/format'
+import type { DraftPrefill } from '../../domain/autofill'
 import {
   ACTION_COLUMN_WIDTH,
   COLUMN_WIDTHS,
+  FIELDS,
   FIELD_LABELS,
   visibleFields,
   type Application,
@@ -15,6 +17,7 @@ import type { BoardSettings } from '../../domain/boardSettings'
 import { Icon } from '../../ui/Icon'
 import styles from './ApplicationsTable.module.css'
 import { ApplicationRow } from './ApplicationRow'
+import { AutofillRows, type AutofillRowsActions } from './AutofillRows'
 import { DraftRow } from './DraftRow'
 import { RowDialogs, RowHistory } from './RowExtras'
 import { EmptyState, LoadError, LoadingRows, NoResults } from './TableStates'
@@ -40,6 +43,10 @@ export interface ApplicationsListProps {
   board: BoardSettings
   /** Rows whose status changed away from the status tab, with their new status. */
   moved: ReadonlyMap<string, Status>
+  /** The unsaved rows of Fill from link. */
+  autofill: AutofillRowsActions
+  /** The open new application form reviews one of them. */
+  prefill?: DraftPrefill
 }
 
 /** The narrowest the Notes column gets; it takes whatever width the other columns leave. */
@@ -53,7 +60,10 @@ function columnWidth(field: FieldKey, draftOpen: boolean) {
   return field === 'notes' ? undefined : { width: widthOf(field, draftOpen) }
 }
 
-/** The salary column, while a new application is added, has room for the minimum and maximum inputs (220px in the design). */
+/**
+ * The salary column, while a new application is added, has room for the minimum and maximum inputs
+ * (220px in the design). Notes gives up that room, so the table gets no wider.
+ */
 const DRAFT_SALARY_WIDTH = 220
 
 function widthOf(field: FieldKey, draftOpen: boolean) {
@@ -62,7 +72,8 @@ function widthOf(field: FieldKey, draftOpen: boolean) {
 
 /** Below this width the table scrolls sideways instead of squeezing its columns. */
 function tableMinWidth(fields: readonly FieldKey[], draftOpen: boolean) {
-  return fields.reduce((sum, field) => sum + (field === 'notes' ? NOTES_MIN_WIDTH : widthOf(field, draftOpen)), ACTION_COLUMN_WIDTH)
+  const notesMinWidth = NOTES_MIN_WIDTH - (draftOpen ? DRAFT_SALARY_WIDTH - COLUMN_WIDTHS.salary : 0)
+  return fields.reduce((sum, field) => sum + (field === 'notes' ? notesMinWidth : widthOf(field, draftOpen)), ACTION_COLUMN_WIDTH)
 }
 
 /** Desktop: every shown field in its own column, each cell edited in place. */
@@ -83,11 +94,20 @@ export function ApplicationsTable({
   labelledBy,
   board,
   moved,
+  autofill,
+  prefill,
 }: ApplicationsListProps) {
-  const fields = visibleFields(board.hidden)
+  // A review shows every column, so nothing autofill found is saved unseen.
+  const fields = prefill ? [...FIELDS] : visibleFields(board.hidden)
   const columns = fields.length + 1
   const controls = useRowControls(store, panelId, onNotice, { order: fields, staleDays: board.staleDays })
   const { loadState, items } = store
+
+  // A review takes the place of its autofill row; an empty new application opens at the top.
+  const reviewing = draftOpen && autofill.rows.some((row) => row.id === autofill.reviewingId)
+  const draftRow = draftOpen ? (
+    <DraftRow fields={fields} prefill={prefill} onCreate={store.createApplication} onCreated={onDraftCreated} onCancel={onDraftCancel} />
+  ) : null
 
   const ariaSort = sortDirection === 'desc' ? 'descending' : 'ascending'
   const sortLabel = sortDirection === 'desc' ? 'newest first' : 'oldest first'
@@ -98,7 +118,7 @@ export function ApplicationsTable({
   } else if (loadState === 'error') {
     body = <LoadError columns={columns} onRetry={store.reload} />
   } else if (items.length === 0 && !draftOpen) {
-    body = <EmptyState columns={columns} onAdd={onAdd} />
+    body = autofill.rows.length === 0 ? <EmptyState columns={columns} onAdd={onAdd} /> : null
   } else if (rows.length === 0 && items.length > 0) {
     body = <NoResults columns={columns} query={query} status={statusFilter} onClear={onClearFilters} />
   } else {
@@ -167,7 +187,8 @@ export function ApplicationsTable({
             </tr>
           </thead>
           <tbody>
-            {draftOpen && <DraftRow fields={fields} onCreate={store.createApplication} onCreated={onDraftCreated} onCancel={onDraftCancel} />}
+            {!reviewing && draftRow}
+            <AutofillRows layout="row" columns={columns} {...autofill} reviewForm={reviewing ? draftRow : undefined} />
             {body}
           </tbody>
         </table>

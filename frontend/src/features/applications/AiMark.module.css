@@ -1,0 +1,34 @@
+.mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: help;
+  position: relative;
+}
+
+/* The tap target is larger than the circle. */
+.mark::after {
+  content: '';
+  position: absolute;
+  width: 32px;
+  height: 32px;
+}
+
+.tip {
+  position: fixed;
+  z-index: 70;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: none;
+}

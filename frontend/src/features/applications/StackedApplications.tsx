@@ -4,6 +4,7 @@ import { FIELD_LABELS, visibleFields } from '../../domain/types'
 import { Icon } from '../../ui/Icon'
 import { ApplicationForm } from './ApplicationForm'
 import type { ApplicationsListProps } from './ApplicationsTable'
+import { AutofillRows } from './AutofillRows'
 import table from './ApplicationsTable.module.css'
 import { RowDialogs, RowHistory } from './RowExtras'
 import styles from './StackedApplications.module.css'
@@ -12,8 +13,9 @@ import { EmptyState, LoadError, LoadingBlock, NoResults } from './TableStates'
 import { STACKED_ORDER, useRowControls } from './useRowControls'
 
 /**
- * Tablet: one list item per application, with the add form as a card above the list. Fields are
- * edited in place and the status history opens under the row, as on desktop.
+ * Tablet: one list item per application, with the add form as a card above the list, or in place
+ * of the autofill row it reviews. Fields are edited in place and the status history opens under
+ * the row, as on desktop.
  */
 export function StackedApplications({
   store,
@@ -32,6 +34,8 @@ export function StackedApplications({
   labelledBy,
   board,
   moved,
+  autofill,
+  prefill,
 }: ApplicationsListProps) {
   const fields = visibleFields(board.hidden, STACKED_ORDER)
   const controls = useRowControls(store, panelId, onNotice, { order: fields, staleDays: board.staleDays })
@@ -46,7 +50,7 @@ export function StackedApplications({
     body = <LoadError layout="block" onRetry={store.reload} />
   } else if (items.length === 0) {
     // The add form is a card above the list, so the list stays empty while it is open.
-    body = draftOpen ? null : <EmptyState layout="block" onAdd={onAdd} />
+    body = draftOpen || autofill.rows.length > 0 ? null : <EmptyState layout="block" onAdd={onAdd} />
   } else if (rows.length === 0) {
     body = <NoResults layout="block" query={query} status={statusFilter} onClear={onClearFilters} />
   } else {
@@ -69,32 +73,35 @@ export function StackedApplications({
         ? `Showing all ${pluralise(total, 'application')}`
         : `Showing ${rows.length} of ${pluralise(total, 'application')}`
 
+  const reviewing = draftOpen && autofill.rows.some((row) => row.id === autofill.reviewingId)
+  const draftCard = draftOpen ? (
+    <ApplicationForm layout="card" prefill={prefill} onCreate={store.createApplication} onDone={(created) => created && onDraftCreated(created)} onCancel={onDraftCancel}>
+      {({ fields, actions, requestCancel }) => (
+        <section
+          className={`${styles.draftCard} ${reviewing ? styles.inList : ''}`}
+          aria-labelledby={draftTitleId}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return
+            event.preventDefault()
+            requestCancel()
+          }}
+        >
+          <div className={styles.draftIntro}>
+            <h2 id={draftTitleId} className={styles.draftTitle}>
+              {prefill ? 'Review application' : 'New application'}
+            </h2>
+            <p className={styles.draftHint}>Role and company are required.</p>
+          </div>
+          {fields}
+          {actions}
+        </section>
+      )}
+    </ApplicationForm>
+  ) : null
+
   return (
     <>
-      {draftOpen && (
-        <ApplicationForm layout="card" onCreate={store.createApplication} onDone={(created) => created && onDraftCreated(created)} onCancel={onDraftCancel}>
-          {({ fields, actions, requestCancel }) => (
-            <section
-              className={styles.draftCard}
-              aria-labelledby={draftTitleId}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || event.defaultPrevented) return
-                event.preventDefault()
-                requestCancel()
-              }}
-            >
-              <div className={styles.draftIntro}>
-                <h2 id={draftTitleId} className={styles.draftTitle}>
-                  New application
-                </h2>
-                <p className={styles.draftHint}>Role and company are required.</p>
-              </div>
-              {fields}
-              {actions}
-            </section>
-          )}
-        </ApplicationForm>
-      )}
+      {!reviewing && draftCard}
       <div className={table.card}>
         <div
           id={panelId}
@@ -120,6 +127,7 @@ export function StackedApplications({
               <span className={styles.actions} />
             </div>
           )}
+          <AutofillRows layout="block" {...autofill} reviewForm={reviewing ? draftCard : undefined} />
           {body}
         </div>
         {footer && (

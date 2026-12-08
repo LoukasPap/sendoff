@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon'
 import { ApplicationDetailsDrawer } from './ApplicationDetailsDrawer'
 import { ApplicationFormDrawer } from './ApplicationFormDrawer'
 import type { ApplicationsListProps } from './ApplicationsTable'
+import { AutofillRows } from './AutofillRows'
 import styles from './MobileApplications.module.css'
 import { MovedNote } from './MovedNote'
 import movedStyles from './MovedNote.module.css'
@@ -42,6 +43,8 @@ export function MobileApplications({
   labelledBy,
   board,
   moved,
+  autofill,
+  prefill,
 }: ApplicationsListProps) {
   const announce = useAnnounce()
   const today = todayISO()
@@ -93,7 +96,7 @@ export function MobileApplications({
   } else if (loadState === 'error') {
     content = <LoadError layout="block" onRetry={store.reload} />
   } else if (items.length === 0) {
-    content = (
+    content = autofill.rows.length > 0 ? null : (
       <EmptyState
         layout="block"
         onAdd={onAdd}
@@ -194,6 +197,7 @@ export function MobileApplications({
             <span className={styles.headAction} />
           </div>
         )}
+        <AutofillRows layout="block" {...autofill} />
         {content}
         {footer && <p className={styles.footer}>{footer}</p>}
       </div>
@@ -240,7 +244,14 @@ export function MobileApplications({
         />
       )}
 
-      {draftOpen && <ApplicationFormDrawer onCreate={store.createApplication} onDone={(created) => created && onDraftCreated(created)} onCancel={onDraftCancel} />}
+      {draftOpen && (
+        <ApplicationFormDrawer
+          prefill={prefill}
+          onCreate={store.createApplication}
+          onDone={(created) => created && onDraftCreated(created)}
+          onCancel={onDraftCancel}
+        />
+      )}
 
       {deleting && (
         <ConfirmDialog
