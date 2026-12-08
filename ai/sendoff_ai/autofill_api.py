@@ -59,6 +59,8 @@ class AutofillAnswer(BaseModel):
     suggestion: SuggestionOut
     message: str | None  # why the role is missing; None when it was found
     paste: bool  # no role: ask the user to paste the job's text
+    # No role because our LLM provider was at its limit: the same request will likely work in a minute.
+    busy: bool
 
 
 @router.post('/autofill', response_model=AutofillAnswer)
@@ -78,19 +80,21 @@ def autofill(body: AutofillRequest, request: Request, _user: CurrentUser) -> Aut
         error = failure
 
     suggestion = result.suggestion if result else Suggestion(url=body.url)
-    message = None if suggestion.role else _why_no_role(body, result, error)
+    no_role = suggestion.role is None
+    busy = no_role and bool(result and result.ai and result.ai.error == 'busy')
     log_autofill(body, result, error, ms=round((time.monotonic() - started) * 1000))
     return AutofillAnswer(
         suggestion=SuggestionOut(**vars(suggestion)),
-        message=message,
-        paste=suggestion.role is None,
+        message=_why_no_role(body, error, busy) if no_role else None,
+        paste=no_role,
+        busy=busy,
     )
 
 
-def _why_no_role(body: AutofillRequest, result: Autofill | None, error: FetchError | None) -> str:
+def _why_no_role(body: AutofillRequest, error: FetchError | None, busy: bool) -> str:
     if error:
         return error.message
-    if result and result.ai and result.ai.error == 'busy':
+    if busy:
         return BUSY
     return NO_JOB_IN_TEXT if body.text else UNREADABLE
 

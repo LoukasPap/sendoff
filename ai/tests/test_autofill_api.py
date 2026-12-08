@@ -78,6 +78,7 @@ def test_a_link_read_from_the_page(capsys: pytest.CaptureFixture[str]) -> None:
         },
         'message': None,
         'paste': False,
+        'busy': False,
     }
     assert model.calls == []
     log = log_line(capsys)
@@ -141,6 +142,7 @@ def test_a_link_that_cant_be_read_is_answered_not_raised(capsys: pytest.CaptureF
         },
         'message': FetchError('refused').message,
         'paste': True,
+        'busy': False,
     }
     log = log_line(capsys)
     assert (log['fetch_error'], log['status'], log['found']) == ('refused', 403, [])
@@ -153,7 +155,25 @@ def test_a_busy_llm_says_so() -> None:
 
     body = post(client(read, FakeModel(error=busy)), {'url': A_PAGE.url}).json()
 
-    assert (body['message'], body['paste']) == (BUSY, True)
+    assert (body['message'], body['paste'], body['busy']) == (BUSY, True, True)
+
+
+def test_a_busy_llm_isnt_busy_when_the_page_gave_the_role() -> None:
+    # The LLM was only asked for the pay; the row can be reviewed as it is.
+    busy = openai.RateLimitError('slow down', response=httpx.Response(429, request=REQUEST), body=None)
+    page = Page(url=A_PAGE.url, html='<p>Backend Engineer at Acme, €50,000 a year</p>')
+    read = Reader(
+        Structured(found_at='Company website', details=JobDetails(title='Backend Engineer', company='Acme'), page=page)
+    )
+
+    body = post(client(read, FakeModel(error=busy)), {'url': A_PAGE.url}).json()
+
+    assert (body['suggestion']['role'], body['message'], body['paste'], body['busy']) == (
+        'Backend Engineer',
+        None,
+        False,
+        False,
+    )
 
 
 # From pasted text
@@ -193,7 +213,7 @@ def test_pasted_text_without_a_link() -> None:
 def test_pasted_text_that_isnt_a_job() -> None:
     body = post(client(Reader(), FakeModel(answer(is_job_posting=False))), {'text': 'Lunch menu'}).json()
 
-    assert (body['message'], body['paste']) == (NO_JOB_IN_TEXT, True)
+    assert (body['message'], body['paste'], body['busy']) == (NO_JOB_IN_TEXT, True, False)
 
 
 # The request

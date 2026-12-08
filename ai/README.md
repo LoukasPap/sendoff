@@ -35,7 +35,7 @@ The tests never call a real model.
 
 ## Autofill
 
-`POST /ai/autofill` takes `{"url": …}` or `{"text": …, "url"?: …}` and answers with values for the new-application form. A link is read without the LLM first (the site's API, the page's JobPosting data, or the site's own markup); the LLM only fills what that left empty. Pasted text goes straight to the LLM. When no role was found, the answer has a `message` saying why and `paste: true`, so the form can ask for the job's text.
+`POST /ai/autofill` takes `{"url": …}` or `{"text": …, "url"?: …}` and answers with values for the new-application form. A link is read without the LLM first (the site's API, the page's JobPosting data, or the site's own markup); the LLM only fills what that left empty. Pasted text goes straight to the LLM. When no role was found, the answer has a `message` saying why and `paste: true`, so the form can ask for the job's text; `busy: true` says the LLM provider was at its limit, so the same request can be tried again in a minute.
 
 Each call writes one JSON line to stdout (CloudWatch on AWS): the site, which reader found the job, the fields found, the fetch error, the LLM's tokens and time. The link is logged only when reading it failed; the page, the pasted text and the user never are. To try it by hand:
 
