@@ -1,25 +1,56 @@
-# Handoff: "Fill from link" in the new-application form
+# Handoff: autofill in the frontend
 
-This is step 5 of autofill, the frontend part. The backend is done: `POST /ai/autofill` is on the `ai-autofill` branch (commit `f9993a5`, not pushed). This note is everything the frontend session needs. The user wants a short design explained first and a yes before any code is written; they also commit only when they say so.
+This is step 5 of autofill, the frontend part. The backend is done: `POST /ai/autofill` is on the `ai-autofill` branch and needs no change for this design. This note is everything the frontend session needs. The user wants a short design explained first and a yes before any code is written; they also commit only when they say so.
 
-## What the user gets
+## What the user gets (decided)
 
-1. In the **new-application form** (`features/applications/ApplicationForm.tsx`: a card on wide screens, a sheet in `ApplicationFormDrawer` on mobile), next to the job link field, a **Fill from link** button.
-2. They paste the job's link and press it. The form fills role, company, salary, "Found at" and notes from the job posting, and marks the fields the AI filled so they check them before saving. Nothing is saved until they press Save, as now.
-3. When the link can't be read (Indeed, Glassdoor and some others refuse apps), the form shows why and a **paste box**: they paste the job description, and the same fields fill from that.
+1. A **Fill from link** button. On wide screens it sits right next to the "Add application" toolbar button in `App.tsx`. On mobile, the floating add button (the FAB in `App.tsx`) now opens two choices, **Add manually** (today's form) and **Fill from link**.
+2. Pressing it opens a **popover above the button with two tabs**: **Paste URL** and **Paste Description**. They paste, press the button to start, and the popover closes.
+3. An **autofill row** appears at the top of the applications list and shows that it's being processed. Several can be in flight and waiting at once (see the queue).
+4. When it's done, the row stays **unsaved**, with a **Needs review** indicator. Nothing is stored in the database yet. The user opens it, checks the filled form, and presses Save; only then is the application created. **Several unsaved rows can exist at once.**
+5. When the link can't be read, the row says why and asks for the job's description, which they paste for that same row.
+6. When it fails completely, the row explains why and has an **X** to dismiss it.
 
-Only the new-application form for now; editing an existing application is out of scope.
+Guests: autofill needs sign-in. A guest who presses Fill from link (or picks it from the FAB's choices) gets the existing sign-in popup, `signIn()` from `api/auth.ts`, instead of the popover. Call it directly in the click handler with nothing awaited before it, or the browser blocks the popup. After sign-in the page reloads (the `storage` listener in `auth.ts`); since the guest hadn't typed anything yet, nothing is lost. Signed-in is `isSignedIn()` from `api/session.ts`.
 
-## Sign-in is required
+## The autofill row
 
-Autofill runs on the server and needs a signed-in user. **Decided by the user:** a guest who presses Fill from link gets the sign-in popup, the existing `signIn()` from `api/auth.ts`.
+Each press of the popover's button makes one row. A row's states:
 
-Two things in `auth.ts` to know:
+| State | The row shows | Actions |
+|---|---|---|
+| Waiting | "Waiting…" and its place in line | X (remove from the queue) |
+| Processing | A progress bar and a label (see Progress) | — |
+| Needs description | The answer's `message` (e.g. "This site doesn't let other apps read its job pages.") | **Paste description**: opens the popover on the Description tab for this row; what they paste is sent with the row's link, and the row goes back to Waiting. X |
+| Needs review | What was found (role, company), clearly **unsaved**, with a **Needs review** indicator | **Review**: opens the new-application form filled with the suggestion. X (discard) |
+| Failed | The reason | X (dismiss) |
 
-- `signIn()` opens the popup before its first `await`, because browsers only allow a popup straight from a click. Call it directly in the click handler, with nothing awaited before it. If the popup is blocked, the whole page goes to Google instead.
-- When sign-in finishes, the main window **reloads** (the `storage` listener in `auth.ts`), so the open form and the typed link are lost. Keep the link across the reload, e.g. in `sessionStorage`, and reopen the new-application form with it filled in. Whether to also run the fill automatically after the reload is a question for the user. After sign-in, `GuestImportDialog` may also appear first if the guest had applications; the two must not fight.
+Which state an answer leads to:
 
-Signed-in is `isSignedIn()` from `api/session.ts` (also true locally with `VITE_DEV_USER_ID`).
+- `paste: true` after a **link**: Needs description.
+- `paste: true` after **pasted text**: Failed, with the answer's `message` (no job in the text, or the AI busy after the retries below).
+- `paste: false`: Needs review.
+- 5xx or the network failing: Failed, "Autofill isn't working right now. You can add the application yourself."
+- 401: the session expired. Sign in again; the row can go back to Waiting.
+
+**Review and save.** Review opens the existing new-application form (`ApplicationForm`, as a card on wide screens and in `ApplicationFormDrawer` on mobile), filled with the row's suggestion instead of empty. Fields with `sources[field] === 'ai'` get a **sparkle icon** next to them, with a tooltip on hover (and on keyboard focus and tap, for keyboard and touch users) such as "Filled by AI. Check it before saving." The icon set (`assets/icons/`, light and dark) has no sparkle yet; add one. Saving creates the application through the normal `api.create` and removes the autofill row; cancelling keeps the row as it was. A suggestion can lack the company (the form requires it); the form's own validation asks for it. Today only one new-application draft can be open at a time (`draftOpen` in `App.tsx`); reviewing a row should follow the same rule.
+
+## Progress
+
+The backend does **not** stream progress, and there's no need: a request is at most three steps (fetch the page, read its data, sometimes the LLM), usually 0.5–2 s, at most about 26 s. Our API Gateway HTTP API and Mangum send one answer at the end, and a real percentage isn't knowable in advance.
+
+Show progress from time alone:
+
+- a label: "Reading the page…", then after about 3 s "Reading with AI…";
+- a bar that moves fast at first, slows down, and never reaches 100% until the answer arrives, then fills and the row changes state.
+
+## The queue
+
+- First in, first out, **at most 3 requests at a time**. Each row is its own `POST /ai/autofill`.
+- **Busy retries.** The LLM provider's limit is shared by the whole app (on Groq's free plan, about three LLM reads a minute), so 3 at once can already make one answer busy. When an answer has `busy: true`, put the row back in line and retry after about 20 s, up to 3 times; only then show its `message` (Needs description after a link, Failed after pasted text).
+- **Leaving the page.** Rows that are waiting or processing live in the tab. Warn before leaving while any are (`beforeunload`).
+
+**Unsaved rows survive a reload (decided).** Keep the rows (their input, state and answer) in `localStorage` under the signed-in user's id, and on load put any that were waiting or processing back in line. Wrap every storage read and write in try/catch, as `localApi` does; if storage fails, the rows just live in the tab.
 
 ## The API
 
@@ -31,11 +62,13 @@ Autofill is signed-in only, so it doesn't belong in the `Api` interface that swi
 
 ### Request
 
+The Paste URL tab:
+
 ```json
 { "url": "https://www.linkedin.com/jobs/view/4485092208/" }
 ```
 
-After a failure, with the pasted text (send the link too, if there is one: it gives "Found at" and the link back):
+The Paste Description tab, or Paste description on a row whose link failed (send the row's link too, if there is one: it gives "Found at" and the link back):
 
 ```json
 { "url": "https://www.indeed.com/viewjob?jk=…", "text": "Junior Data Analyst\nNorthwind Logistics…" }
@@ -59,13 +92,15 @@ Reading a link or text always answers **200**, also when nothing could be read:
     "sources": { "role": "page", "company": "page", "notes": "page" }
   },
   "message": null,
-  "paste": false
+  "paste": false,
+  "busy": false
 }
 ```
 
 - Every field can be `null`: nothing was found for it. `salary` is a whole yearly number; monthly or hourly pay stays in `notes` and `salary` is `null`. The values always fit the form's limits.
-- `sources` names each filled field: `"page"` came from the site's own data, `"ai"` was read by the LLM. Mark the `"ai"` ones for the user to check.
-- `paste: true` means no role was found: show `message` and the paste box. Whatever else was found is still in `suggestion`.
+- `sources` names each filled field: `"page"` came from the site's own data, `"ai"` was read by the LLM.
+- `paste: true` means no role was found. Whatever else was found is still in `suggestion`.
+- `busy: true` means no role was found because our LLM provider was at its limit, not because of the link or the text: the same request will likely work in a minute. It's only ever true together with `paste: true`. Use it for the queue's retries, never the message text.
 - `message` is plain text to show as is, `null` when a role was found. The possible messages:
 
 | Message | When |
@@ -78,27 +113,20 @@ Reading a link or text always answers **200**, also when nothing could be read:
 | Autofill is busy right now. Try again in a minute. | Our LLM provider's limit (link or text) |
 | We couldn’t find a job posting in that text. | Pasted text with no job in it |
 
-Other answers:
-
-- **400** `{"error": "Invalid request.", "issues": [...]}`: neither field, or one too long. The UI should prevent these.
-- **401**: not signed in, or the token expired. Treat as signed out: sign in again.
-- **5xx, or the network failing**: autofill itself is broken. Show something like "Autofill isn't working right now. You can fill in the form yourself." and leave the form as it is.
-
-### Timing
-
-Usually 0.5–2 s. A slow site or the LLM can take longer; the server answers within about 26 s (API Gateway's limit is 30 s). Show a busy state on the button, and keep the form usable meanwhile.
+Other answers: **400** `{"error": "Invalid request.", "issues": [...]}` for neither field or one too long (the popover should prevent these: `validateLink` from `domain/validation.ts` for the link); **401** not signed in or the token expired; **5xx** or a network failure, autofill itself is broken.
 
 ## Open questions for the user
 
-- **Filling over what they typed.** Recommended: fill only fields that are empty, so nothing the user typed is lost. Ask.
-- **After sign-in:** reopen the form with the link only, or also run the fill?
-- How to mark AI-filled fields (a small "Check this" tag, a highlight, …), and when the mark goes away (when the field is edited, or on save).
+- How the **Needs review** indicator and the unsaved look are drawn, on the table and on the mobile list.
+- When a field's sparkle goes away: when the user edits that field, or only on save.
 
 ## Fitting in
 
 - Read `docs/frontend-structure.md` first: the import rule and where new files go.
-- Reuse what's there: `Modal`, the form's field and error styles, the `announcer` (announce what was filled for screen readers), `validateLink` from `domain/validation.ts` for the link.
-- The `?scenario=` mock (`api/mockApi.ts`) is how hard-to-reach UI states are shown. A fake autofill answer there would make the failure and paste states easy to see; keep it small.
+- The rows appear in every layout: the table (`ApplicationsTable`), the stacked cards (`StackedApplications`) and mobile (`MobileApplications`).
+- Reuse what's there: `Modal`, the form's field and error styles, the `announcer` (announce when a row is ready for review or failed, for screen readers).
+- The `?scenario=` mock (`api/mockApi.ts`) is how hard-to-reach UI states are shown. A fake autofill there that gives each row state would make them easy to see and check; keep it small.
+- The frontend has no test runner yet; ask the user before adding one.
 
 ## Running it locally
 
@@ -106,9 +134,11 @@ Usually 0.5–2 s. A slow site or the LLM can take longer; the server answers wi
 cd ai && uv run uvicorn sendoff_ai.app:app --reload --port 3002   # AI service, AUTH_MODE=dev in ai/.env
 ```
 
-The AI service needs a Groq key in `ai/.env` (`LLM_API_KEY`) for the LLM step; links read from the page work without the LLM. Good test links: a LinkedIn job (filled from the page), an Indeed job (refused, so the paste box), any Greenhouse or Lever job.
+The AI service needs a Groq key in `ai/.env` (`LLM_API_KEY`) for the LLM step; links read from the page work without it. Good test links: a LinkedIn job (filled from the page), an Indeed job (refused, so Needs description), any Greenhouse or Lever job.
 
 ## Not in this step
 
-- Capacity: the LLM runs on Groq's free plan for now, which allows about three LLM reads a minute for the whole app; the busy message covers it. A paid provider is decided before launch.
+- A queue on the server that survives closing the tab (a job table, polling or a worker). The queue lives in the browser.
+- Streaming progress from the backend.
 - Autofill when editing an existing application.
+- Capacity: the LLM runs on Groq's free plan for now; a paid provider is decided before launch.
