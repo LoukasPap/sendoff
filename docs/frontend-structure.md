@@ -6,7 +6,7 @@ Each layer may import from the layers above it in this table, never from the one
 
 | Folder | What goes here | May import |
 | --- | --- | --- |
-| `domain/` | Types and rules of the app, with no React: `types`, `statusHistory`, `filters`, `validation`, `salary`, `boardSettings` | `lib/` |
+| `domain/` | Types and rules of the app, with no React: `types`, `statusHistory`, `filters`, `validation`, `salary`, `autofill`, `boardSettings` | `lib/` |
 | `lib/` | Small helpers: `dates`, `focus`, `focusTrap`, `format`, `ids` | `domain/` types only |
 | `data/` | Demo and seed data | `domain/`, `lib/` |
 | `api/` | Talking to the backend, plus the local and mock versions of it | `domain/`, `lib/`, `data/` |
@@ -53,6 +53,11 @@ desktop, the stacked list on tablet, the cards and drawers on mobile.
 | `useBoardSettings.ts` | Loads and saves the board settings through the API (the account when signed in, this browser for guests) |
 | `useMovedRows.ts`, `MovedNote.tsx` | Keeps a row whose status left the open status tab, greyed out with "Moved to …", until the filter changes |
 | `TableStates.tsx` | Loading, error, empty and no-results states |
+| `useAutofill.ts`, `AutofillPopover.tsx` | Fill from link: the popover that takes a job link or description |
+| `useAutofillQueue.ts`, `AutofillRows.tsx` | The unsaved rows: the line of requests, kept in this browser until reviewed or dismissed |
+| `useNewApplication.ts` | The one open new application form, empty or reviewing an autofill row |
+| `AiMark.tsx` | The sparkle on a field the AI filled, in the review form |
+| `MobileAddButton.tsx` | Mobile: the floating add button, with manual and autofill choices |
 | `Toolbar.tsx` | Search, status filter and the board settings button |
 | `useApplications.ts` | The store: loading, saving and pending edits |
 | `useCellEditing.ts` | Which cell is being edited, and saving or dropping what was typed |

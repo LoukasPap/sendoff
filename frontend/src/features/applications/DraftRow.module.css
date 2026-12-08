@@ -4,6 +4,7 @@
 }
 
 .cell {
+  position: relative;
   padding: 10px 8px;
   vertical-align: top;
   border-bottom: 0 !important;
@@ -11,6 +12,16 @@
 
 .first {
   box-shadow: inset 3px 0 0 var(--primary-soft-border);
+}
+
+/* A reviewed autofill row looks like any other row. */
+.row.review,
+.actionsRow.review {
+  background: none;
+}
+
+.review .first {
+  box-shadow: none;
 }
 
 .field {
@@ -45,17 +56,28 @@
   padding: 0 9px;
 }
 
+/* On the field's top right corner, clear of its text. */
+.aiAnchor {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  z-index: 1;
+}
+
 .dateButton {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
+  padding: 0 8px;
   text-align: left;
+  white-space: nowrap;
 }
 
 
+/* No side padding here: the bar inside is as wide as the visible table. */
 .actions {
-  padding: 4px 8px 12px !important;
+  padding: 4px 0 12px !important;
 }
 
 .actionsInner {
@@ -63,11 +85,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-left: 8px;
+  padding: 0 12px 0 16px;
   position: sticky;
   left: 0;
   width: 100cqw;
-  padding-right: 8px;
 }
 
 .hint {

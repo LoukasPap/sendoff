@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { DraftPrefill } from '../../domain/autofill'
 import { formatDate, todayISO } from '../../lib/dates'
 import { focusWhenReady } from '../../lib/focus'
 import { pluralise } from '../../lib/format'
@@ -8,6 +9,7 @@ import { useAnnounce } from '../../state/announcer'
 import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type FieldKey } from '../../domain/types'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { DatePickerModal } from '../../ui/DatePickerModal'
+import { AiMark } from './AiMark'
 import styles from './DraftRow.module.css'
 import { FloatingError } from './FloatingError'
 import { SalaryRangeInputs } from './SalaryRangeInputs'
@@ -20,6 +22,8 @@ interface DraftRowProps {
   onCancel: () => void
   /** The columns shown, in order. A hidden one keeps its empty value (the date applied: today). */
   fields: readonly FieldKey[]
+  /** What autofill found, to review before saving. */
+  prefill?: DraftPrefill
 }
 
 type TextField = Exclude<FieldKey, 'status' | 'dateApplied' | 'salary'>
@@ -34,19 +38,23 @@ const PLACEHOLDERS: Record<TextField, string> = {
 const draftSelector = (field: DraftKey) => `[data-draft="${field}"]`
 
 /** The in-table row used to add an application. Stays editable until it is added or discarded. */
-export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProps) {
+export function DraftRow({ onCreate, onCreated, onCancel, fields, prefill }: DraftRowProps) {
   const announce = useAnnounce()
-  const [initial] = useState<DraftInput>(() => ({
-    role: '',
-    company: '',
-    salary: '',
-    salaryMax: '',
-    status: 'Applied',
-    foundAt: '',
-    notes: '',
-    dateApplied: todayISO(),
-    url: '',
-  }))
+  const [initial] = useState<DraftInput>(
+    () =>
+      prefill?.values ?? {
+        role: '',
+        company: '',
+        salary: '',
+        salaryMax: '',
+        status: 'Applied',
+        foundAt: '',
+        notes: '',
+        dateApplied: todayISO(),
+        url: '',
+      },
+  )
+  const [ai, setAi] = useState<readonly DraftKey[]>(() => prefill?.ai ?? [])
   const [input, setInput] = useState<DraftInput>(initial)
   const [errors, setErrors] = useState<Partial<Record<DraftKey, string>>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -64,6 +72,8 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProp
 
   function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
     setInput((prev) => ({ ...prev, [field]: value }))
+    // Editing a field means it has been checked.
+    setAi((prev) => prev.filter((key) => key !== (field === 'salaryMax' ? 'salary' : field)))
     setErrors((prev) => {
       if (!prev[field]) return prev
       const next = { ...prev }
@@ -113,9 +123,14 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProp
 
   return (
     <>
-      <tr className={styles.row} onKeyDown={handleKeyDown} aria-label="New application">
+      <tr className={`${styles.row} ${prefill ? styles.review : ''}`} onKeyDown={handleKeyDown} aria-label="New application">
         {fields.map((field, index) => (
           <td key={field} className={`${styles.cell} ${index === 0 ? styles.first : ''}`}>
+            {ai.includes(field) && (
+              <span className={styles.aiAnchor}>
+                <AiMark />
+              </span>
+            )}
             {field === 'status' ? (
               <StatusSelect
                 variant="input"
@@ -171,7 +186,7 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProp
         ))}
         <td className={styles.cell} aria-hidden="true" />
       </tr>
-      <tr className={styles.actionsRow}>
+      <tr className={`${styles.actionsRow} ${prefill ? styles.review : ''}`}>
         <td colSpan={fields.length + 1} className={`${styles.actions} ${styles.first}`}>
           <div className={styles.actionsInner}>
             {failure ? (
@@ -180,12 +195,13 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProp
               </p>
             ) : (
               <p className={styles.hint}>
-                <span className={styles.hintTitle}>New application</span> Role and company are required. Enter to add · Esc to cancel
+                <span className={styles.hintTitle}>{prefill ? 'Review application' : 'New application'}</span> Role and company are required. Enter to add · Esc to{' '}
+                {prefill ? 'review later' : 'cancel'}
               </p>
             )}
             <div className={styles.buttons}>
               <button type="button" className="btn" onClick={requestCancel} disabled={submitting}>
-                Cancel
+                {prefill ? 'Review later' : 'Cancel'}
               </button>
               <button type="button" className="btn btn-primary" onClick={() => void submit()} aria-disabled={submitting || undefined}>
                 {submitting ? (
@@ -222,8 +238,8 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields }: DraftRowProp
       )}
       {confirmOpen && (
         <ConfirmDialog
-          title="Discard this application?"
-          message="What you’ve entered so far will be lost."
+          title={prefill ? 'Discard your edits?' : 'Discard this application?'}
+          message={prefill ? 'Your changes will be lost. The autofill row stays, to review later.' : 'What you’ve entered so far will be lost.'}
           confirmLabel="Discard"
           cancelLabel="Keep editing"
           onConfirm={() => {
@@ -251,23 +267,21 @@ interface TextControlProps {
 function TextControl({ field, value, error, disabled, onChange }: TextControlProps) {
   const errorId = `draft-error-${field}`
   const fieldRef = useRef<HTMLDivElement>(null)
+  const common = {
+    className: `${styles.control} ${error ? styles.invalid : ''}`,
+    // Autofill's notes have line breaks. They show as spaces, and are saved unless the notes are edited.
+    value: value.replace(/\n+/g, ' '),
+    placeholder: PLACEHOLDERS[field],
+    'aria-label': `${FIELD_LABELS[field]}, new application`,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? errorId : undefined,
+    'aria-required': field === 'role' || field === 'company' ? true : undefined,
+    readOnly: disabled,
+    'data-draft': field,
+  }
   return (
     <div ref={fieldRef} className={styles.field}>
-      <input
-        className={`${styles.control} ${error ? styles.invalid : ''}`}
-        type="text"
-        value={value}
-        placeholder={PLACEHOLDERS[field]}
-        aria-label={`${FIELD_LABELS[field]}, new application`}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        aria-required={field === 'role' || field === 'company' ? true : undefined}
-        inputMode="text"
-        autoComplete="off"
-        readOnly={disabled}
-        data-draft={field}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <input {...common} type="text" autoComplete="off" onChange={(event) => onChange(event.target.value)} />
       {error && (
         <FloatingError anchor={fieldRef} id={errorId}>
           {error}

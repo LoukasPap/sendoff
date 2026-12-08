@@ -54,20 +54,30 @@ export interface CurrentUser {
 
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
 
-/** Who is signed in, for display only (the backend verifies the token, this does not). */
-export function currentUser(): CurrentUser | null {
+/** The claims of the signed-in user's id token, unverified. Null for a guest. */
+function idClaims(): Record<string, unknown> | null {
   const tokens = readTokens()
   if (!tokens) return null
   try {
     const encoded = tokens.idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
     // atob gives one character per byte, so decode as UTF-8 to keep accented names intact.
     const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0))
-    const claims = JSON.parse(new TextDecoder().decode(bytes))
-    const email = text(claims.email)
-    return email ? { email, name: text(claims.name), picture: text(claims.picture) } : null
+    return JSON.parse(new TextDecoder().decode(bytes))
   } catch {
     return null
   }
+}
+
+/** A stable id of the signed-in user, to keep their things apart in this browser. */
+export function currentUserId(): string | null {
+  return text(idClaims()?.sub) ?? null
+}
+
+/** Who is signed in, for display only (the backend verifies the token, this does not). */
+export function currentUser(): CurrentUser | null {
+  const claims = idClaims()
+  const email = text(claims?.email)
+  return claims && email ? { email, name: text(claims.name), picture: text(claims.picture) } : null
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -168,7 +178,10 @@ export async function completeSignIn(): Promise<boolean> {
       code_verifier: login.verifier,
     })
     if (!response.ok) throw new Error(`Token request failed (${response.status}).`)
-    writeTokens(toTokens(await response.json()))
+    const tokens = toTokens(await response.json())
+    // Signing in again over an expired session: clear first, so the main window sees tokens appear.
+    writeTokens(null)
+    writeTokens(tokens)
     signedIn = true
   } catch (err) {
     console.error('Sign-in failed', err)

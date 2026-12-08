@@ -10,15 +10,21 @@ const baseUrl = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').rep
 // Dev-only: the backend's AUTH_MODE=dev trusts this header. Used only when nobody is signed in.
 const devUserId = import.meta.env.VITE_DEV_USER_ID as string | undefined
 
+/** Who is asking: the access token, or the dev user id when nobody is signed in. */
+export async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getAccessToken()
+  if (token) return { authorization: `Bearer ${token}` }
+  return devUserId ? { 'x-dev-user-id': devUserId } : {}
+}
+
 async function request(method: string, path: string, body?: unknown): Promise<unknown> {
   let response: Response
   try {
-    const token = await getAccessToken()
     response = await fetch(baseUrl + path, {
       method,
       headers: {
         ...(body !== undefined && { 'content-type': 'application/json' }),
-        ...(token ? { authorization: `Bearer ${token}` } : devUserId && { 'x-dev-user-id': devUserId }),
+        ...(await authHeaders()),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })

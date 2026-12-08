@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { describe } from '../../lib/format'
+import type { DraftPrefill } from '../../domain/autofill'
 import type { Application, ApplicationDraft } from '../../domain/types'
 import { BottomDrawer } from '../../ui/BottomDrawer'
 import { StatusHistorySteps } from '../status-history/StatusHistorySteps'
@@ -10,6 +11,8 @@ import styles from './ApplicationFormDrawer.module.css'
 interface ApplicationFormDrawerProps {
   /** The record being edited. Without it the drawer adds a new application. */
   app?: Application
+  /** Adding: what autofill found, to review before saving. */
+  prefill?: DraftPrefill
   onCreate?: (draft: ApplicationDraft, attempt: number) => Promise<Application>
   onUpdate?: (patch: Partial<ApplicationDraft>, attempt: number) => Promise<Application>
   onDone: (result: Application | null) => void
@@ -58,12 +61,12 @@ function EditDrawer(props: ApplicationFormDrawerProps & { app: Application }) {
   )
 }
 
-function FormDrawer({ app, onCreate, onUpdate, onDone, onCancel, history }: ApplicationFormDrawerProps & { history?: FormHistory }) {
+function FormDrawer({ app, prefill, onCreate, onUpdate, onDone, onCancel, history }: ApplicationFormDrawerProps & { history?: FormHistory }) {
   const titleId = useId()
   const introId = useId()
 
   return (
-    <ApplicationForm layout="sheet" app={app} onCreate={onCreate} onUpdate={onUpdate} onDone={onDone} onCancel={onCancel} history={history}>
+    <ApplicationForm layout="sheet" app={app} prefill={prefill} onCreate={onCreate} onUpdate={onUpdate} onDone={onDone} onCancel={onCancel} history={history}>
       {({ fields, actions, requestCancel }) => (
         <BottomDrawer
           labelledBy={titleId}
@@ -74,7 +77,7 @@ function FormDrawer({ app, onCreate, onUpdate, onDone, onCancel, history }: Appl
           note="Changes are saved when you confirm an edit."
           heading={
             <h2 id={titleId} className={styles.title}>
-              {app ? 'Edit application' : 'New application'}
+              {app ? 'Edit application' : prefill ? 'Review application' : 'New application'}
             </h2>
           }
           actions={actions}

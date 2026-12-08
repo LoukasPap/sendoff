@@ -140,6 +140,13 @@
   background: var(--primary-soft);
 }
 
+/* In place of the autofill row it reviews. */
+.draftCard.inList {
+  margin: 8px;
+  border-color: var(--border);
+  background: none;
+}
+
 .draftIntro {
   display: flex;
   flex-direction: column;

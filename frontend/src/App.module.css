@@ -40,6 +40,12 @@
   font-size: 14px;
 }
 
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .area {
   display: flex;
   flex-direction: column;
@@ -79,27 +85,6 @@
   gap: 7px;
   color: var(--muted);
   font-size: 12px;
-}
-
-/* The mobile add button, fixed to the bottom-right corner. */
-.fab {
-  position: fixed;
-  right: 20px;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  z-index: 40;
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  padding: 0;
-  border: 1px solid var(--primary);
-  border-radius: 20px;
-  background: var(--primary);
-  box-shadow: var(--fab-shadow);
-}
-
-.fab:hover {
-  background: var(--primary-hover);
 }
 
 /* Tablet (768px design) */

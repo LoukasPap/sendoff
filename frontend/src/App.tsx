@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import styles from './App.module.css'
 import { ApplicationsTable } from './features/applications/ApplicationsTable'
+import { AutofillPopover } from './features/applications/AutofillPopover'
+import { MobileAddButton } from './features/applications/MobileAddButton'
+import { useAutofill } from './features/applications/useAutofill'
+import { useNewApplication } from './features/applications/useNewApplication'
 import { MobileApplications } from './features/applications/MobileApplications'
 import { StackedApplications } from './features/applications/StackedApplications'
 import type { RowNotice } from './features/applications/useRowControls'
@@ -29,7 +33,8 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('All')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
-  const [draftOpen, setDraftOpen] = useState(false)
+  const autofill = useAutofill()
+  const draft = useNewApplication(autofill)
   const [notice, setNotice] = useState<RowNotice | null>(null)
 
   const { items, loadState } = store
@@ -100,22 +105,8 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  function openDraft() {
-    if (draftOpen) {
-      focusWhenReady('[data-draft="role"]')
-      return
-    }
-    setDraftOpen(true)
-    focusWhenReady('[data-draft="role"]')
-  }
-
-  function closeDraft() {
-    setDraftOpen(false)
-    focusWhenReady('[data-add-button]')
-  }
-
   function handleCreated(created: Application) {
-    setDraftOpen(false)
+    draft.created()
     if (!matchesFilters(created, query, status)) {
       setQuery('')
       setStatus('All')
@@ -139,9 +130,9 @@ export default function App() {
     statusFilter: status,
     sortDirection,
     onToggleSort: () => setSortDirection((direction) => (direction === 'desc' ? 'asc' : 'desc')),
-    draftOpen,
-    onAdd: openDraft,
-    onDraftCancel: closeDraft,
+    draftOpen: draft.draftOpen,
+    onAdd: draft.open,
+    onDraftCancel: draft.cancel,
     onDraftCreated: handleCreated,
     onClearFilters: clearFilters,
     onNotice: setNotice,
@@ -149,6 +140,8 @@ export default function App() {
     labelledBy: tabId(status),
     board,
     moved,
+    prefill: draft.prefill,
+    autofill: draft.rowActions,
   }
 
   return (
@@ -163,16 +156,30 @@ export default function App() {
             <p className={styles.subtitle}>Every opportunity, one place. Keep your job search moving.</p>
           </div>
           {viewport !== 'mobile' && (
-            <button
-              type="button"
-              className={`btn btn-primary ${styles.addButton}`}
-              onClick={openDraft}
-              aria-disabled={draftOpen || undefined}
-              data-add-button
-            >
-              <Icon name="plus" />
-              Add application
-            </button>
+            <div className={styles.headerActions}>
+              {autofill.available && (
+                <button
+                  type="button"
+                  className={`btn ${styles.addButton}`}
+                  onClick={(event) => autofill.open(event.currentTarget)}
+                  aria-haspopup="dialog"
+                  data-autofill-button
+                >
+                  <Icon name="link" />
+                  Fill from link
+                </button>
+              )}
+              <button
+                type="button"
+                className={`btn btn-primary ${styles.addButton}`}
+                onClick={draft.open}
+                aria-disabled={draft.draftOpen || undefined}
+                data-add-button
+              >
+                <Icon name="plus" />
+                Add application
+              </button>
+            </div>
           )}
         </div>
 
@@ -236,10 +243,16 @@ export default function App() {
         </div>
       </main>
 
-      {viewport === 'mobile' && (
-        <button type="button" className={styles.fab} onClick={openDraft} aria-label="Add application" data-add-button>
-          <Icon name="plus-large" />
-        </button>
+      {viewport === 'mobile' && <MobileAddButton onAdd={draft.open} onFill={autofill.available ? autofill.open : undefined} />}
+
+      {autofill.popover && (
+        <AutofillPopover
+          key={autofill.popover.rowId ?? 'new'}
+          anchor={autofill.popover.anchor}
+          descriptionOnly={Boolean(autofill.popover.rowId)}
+          onSubmit={autofill.submit}
+          onClose={autofill.close}
+        />
       )}
 
       {store.guestPrompt !== null && (

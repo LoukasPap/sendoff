@@ -5,11 +5,13 @@ import { describe, pluralise, sameValue, toInputValue } from '../../lib/format'
 import { NEW_APPLICATION_OPTIONS } from '../../domain/statusHistory'
 import { validateDraft, type DraftInput, type DraftKey } from '../../domain/validation'
 import { useAnnounce } from '../../state/announcer'
+import type { DraftPrefill } from '../../domain/autofill'
 import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type StatusStep } from '../../domain/types'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { DatePickerModal } from '../../ui/DatePickerModal'
 import { Icon } from '../../ui/Icon'
 import { StatusSelect } from '../status-history/StatusSelect'
+import { AiMark } from './AiMark'
 import styles from './ApplicationForm.module.css'
 import { FormTextField, type TextField } from './FormTextField'
 import { SalaryRangeInputs } from './SalaryRangeInputs'
@@ -41,6 +43,8 @@ interface ApplicationFormProps {
   layout: 'sheet' | 'card'
   /** The record being edited. Without it the form adds a new application. */
   app?: Application
+  /** Adding: what autofill found, to review before saving. */
+  prefill?: DraftPrefill
   onCreate?: (draft: ApplicationDraft, attempt: number) => Promise<Application>
   onUpdate?: (patch: Partial<ApplicationDraft>, attempt: number) => Promise<Application>
   /** Called once everything is saved, or with null when an edit changed nothing. */
@@ -74,10 +78,11 @@ function toInput(app: Application | undefined): DraftInput {
  * Adding picks the first status and the date applied; editing changes both through the status
  * history, when one is given.
  */
-export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCancel, history, children }: ApplicationFormProps) {
+export function ApplicationForm({ layout, app, prefill, onCreate, onUpdate, onDone, onCancel, history, children }: ApplicationFormProps) {
   const announce = useAnnounce()
   const formId = useId()
-  const [initial] = useState(() => toInput(app))
+  const [initial] = useState(() => prefill?.values ?? toInput(app))
+  const [ai, setAi] = useState<readonly DraftKey[]>(() => prefill?.ai ?? [])
   const [input, setInput] = useState<DraftInput>(initial)
   const [errors, setErrors] = useState<Partial<Record<DraftKey, string>>>({})
   const [saving, setSaving] = useState<DraftKey[] | null>(null)
@@ -94,6 +99,8 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
 
   function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
     setInput((prev) => ({ ...prev, [field]: value }))
+    // Editing a field means it has been checked.
+    setAi((prev) => prev.filter((key) => key !== (field === 'salaryMax' ? 'salary' : field)))
     setErrors((prev) => {
       if (!prev[field]) return prev
       const next = { ...prev }
@@ -173,6 +180,7 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
       showRequired={!editing}
       edited={editing && changed(field)}
       readOnly={submitting}
+      ai={ai.includes(field)}
       className={styles[field]}
       onChange={(value) => update(field, value)}
     />
@@ -192,7 +200,10 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
       {textField('role')}
       {textField('company')}
       <div className={styles.field}>
-        <span className={styles.label}>Salary · EUR / year</span>
+        <div className={styles.labelRow}>
+          <span className={styles.label}>Salary · EUR / year</span>
+          {ai.includes('salary') && <AiMark />}
+        </div>
         <SalaryRangeInputs
           size={layout}
           min={input.salary}
@@ -247,7 +258,8 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
         </div>
       )}
       {textField('notes')}
-      {textField('url')}
+      {/* A reviewed link is saved as it is, and is then in the row's menu. */}
+      {!prefill && textField('url')}
       {history && (
         <div className={styles.history} inert={submitting || undefined}>
           {history.editor}
@@ -282,8 +294,14 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
       )}
       {confirmOpen && (
         <ConfirmDialog
-          title={editing ? 'Discard your changes?' : 'Discard this application?'}
-          message={editing ? 'The edits you’ve made won’t be saved.' : 'What you’ve entered so far will be lost.'}
+          title={editing ? 'Discard your changes?' : prefill ? 'Discard your edits?' : 'Discard this application?'}
+          message={
+            editing
+              ? 'The edits you’ve made won’t be saved.'
+              : prefill
+                ? 'Your changes will be lost. The autofill row stays, to review later.'
+                : 'What you’ve entered so far will be lost.'
+          }
           confirmLabel="Discard"
           cancelLabel="Keep editing"
           onConfirm={() => {
@@ -303,7 +321,7 @@ export function ApplicationForm({ layout, app, onCreate, onUpdate, onDone, onCan
   const actions = (
     <div className={`${styles.actions} ${styles[`${layout}Actions`]}`}>
       <button type="button" className={`btn ${styles.cancel}`} onClick={requestCancel} disabled={submitting}>
-        Cancel
+        {prefill ? 'Review later' : 'Cancel'}
       </button>
       <button type="submit" form={formId} className={`btn btn-primary ${styles.submit}`} aria-disabled={submitting || undefined}>
         {submitting ? (
