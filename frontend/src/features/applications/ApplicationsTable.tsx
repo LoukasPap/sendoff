@@ -1,8 +1,9 @@
-import { Fragment } from 'react'
+import { Fragment, useRef, type RefObject } from 'react'
 import { pluralise } from '../../lib/format'
 import type { DraftPrefill } from '../../domain/autofill'
 import {
   ACTION_COLUMN_WIDTH,
+  COLUMN_SHARES,
   COLUMN_WIDTHS,
   FIELDS,
   FIELD_LABELS,
@@ -50,30 +51,43 @@ export interface ApplicationsListProps {
 }
 
 /** The narrowest the Notes column gets; it takes whatever width the other columns leave. */
-const NOTES_MIN_WIDTH = 216
+const NOTES_MIN_WIDTH = 130
 
 /**
- * Notes, while shown, has no set width so it takes the spare room. Without it every column has a
- * set width and the browser spreads the spare room over them in proportion.
+ * Columns with a set width keep it; role, company and found at take a share of the table, and
+ * Notes, while shown, has none so it takes the spare room. The table therefore fits the window
+ * instead of scrolling, down to the narrowest desktop width.
  */
 function columnWidth(field: FieldKey, draftOpen: boolean) {
+  const share = COLUMN_SHARES[field]
+  if (share !== undefined) return { width: `${share}%` }
   return field === 'notes' ? undefined : { width: widthOf(field, draftOpen) }
 }
 
 /**
  * The salary column, while a new application is added, has room for the minimum and maximum inputs
- * (220px in the design). Notes gives up that room, so the table gets no wider.
+ * (220px in the design). Notes gives up some of its room for it.
  */
 const DRAFT_SALARY_WIDTH = 220
 
 function widthOf(field: FieldKey, draftOpen: boolean) {
-  return field === 'salary' && draftOpen ? DRAFT_SALARY_WIDTH : COLUMN_WIDTHS[field]
+  return field === 'salary' && draftOpen ? DRAFT_SALARY_WIDTH : (COLUMN_WIDTHS[field] ?? 0)
 }
 
 /** Below this width the table scrolls sideways instead of squeezing its columns. */
 function tableMinWidth(fields: readonly FieldKey[], draftOpen: boolean) {
-  const notesMinWidth = NOTES_MIN_WIDTH - (draftOpen ? DRAFT_SALARY_WIDTH - COLUMN_WIDTHS.salary : 0)
-  return fields.reduce((sum, field) => sum + (field === 'notes' ? notesMinWidth : widthOf(field, draftOpen)), ACTION_COLUMN_WIDTH)
+  const notesMin = draftOpen ? NOTES_MIN_WIDTH - 30 : NOTES_MIN_WIDTH
+  const fixed = fields.reduce(
+    (sum, field) => sum + (field === 'notes' ? notesMin : widthOf(field, draftOpen)),
+    ACTION_COLUMN_WIDTH,
+  )
+  const shares = fields.reduce((sum, field) => sum + (COLUMN_SHARES[field] ?? 0), 0)
+  return Math.ceil(fixed / (1 - shares / 100))
+}
+
+/** A table too wide for the window scrolls sideways, header row and rows together. */
+function scrollAlong(from: RefObject<HTMLDivElement | null>, to: RefObject<HTMLDivElement | null>) {
+  if (from.current && to.current) to.current.scrollLeft = from.current.scrollLeft
 }
 
 /** Desktop: every shown field in its own column, each cell edited in place. */
@@ -102,6 +116,8 @@ export function ApplicationsTable({
   const columns = fields.length + 1
   const controls = useRowControls(store, panelId, onNotice, { order: fields, staleDays: board.staleDays })
   const { loadState, items } = store
+  const headRef = useRef<HTMLDivElement>(null)
+  const scrollerRef = useRef<HTMLDivElement>(null)
 
   // A review takes the place of its autofill row; an empty new application opens at the top.
   const reviewing = draftOpen && autofill.rows.some((row) => row.id === autofill.reviewingId)
@@ -122,9 +138,9 @@ export function ApplicationsTable({
   } else if (rows.length === 0 && items.length > 0) {
     body = <NoResults columns={columns} query={query} status={statusFilter} onClear={onClearFilters} />
   } else {
-    body = rows.map((app) => (
+    body = rows.map((app, index) => (
       <Fragment key={app.id}>
-        <ApplicationRow {...controls.rowProps(app)} movedTo={moved.get(app.id)} />
+        <ApplicationRow {...controls.rowProps(app)} movedTo={moved.get(app.id)} striped={index % 2 === 1} />
         <RowHistory
           app={app}
           controls={controls}
@@ -144,28 +160,28 @@ export function ApplicationsTable({
         ? `Showing all ${pluralise(total, 'application')}`
         : `Showing ${rows.length} of ${pluralise(total, 'application')}`
 
+  // The header row and the rows are two tables, so the scrollbar runs beside the rows alone in
+  // every browser. They share these columns and this width to line up.
+  const tableStyle = { minWidth: tableMinWidth(fields, draftOpen) }
+  const cols = (
+    <colgroup>
+      {fields.map((field) => (
+        <col key={field} style={columnWidth(field, draftOpen)} />
+      ))}
+      <col style={{ width: ACTION_COLUMN_WIDTH }} />
+    </colgroup>
+  )
+
   return (
     <div className={styles.card}>
-      <div
-        id={panelId}
-        className={styles.scroller}
-        role="tabpanel"
-        aria-labelledby={labelledBy}
-        aria-busy={loadState === 'loading' || undefined}
-        tabIndex={0}
-      >
-        <table className={styles.table} style={{ minWidth: tableMinWidth(fields, draftOpen) }}>
-          <caption className="sr-only">Job applications. Select a cell to edit it.</caption>
-          <colgroup>
-            {fields.map((field) => (
-              <col key={field} style={columnWidth(field, draftOpen)} />
-            ))}
-            <col style={{ width: ACTION_COLUMN_WIDTH }} />
-          </colgroup>
+      <div ref={headRef} className={styles.head} onScroll={() => scrollAlong(headRef, scrollerRef)}>
+        {/* What is seen. Screen readers get the column headers from the table below. */}
+        <table className={styles.table} style={tableStyle} role="presentation">
+          {cols}
           <thead>
             <tr>
               {fields.map((field) => (
-                <th key={field} scope="col" className={styles.th} aria-sort={field === 'dateApplied' ? ariaSort : undefined}>
+                <th key={field} className={styles.th}>
                   {field === 'dateApplied' ? (
                     <button
                       type="button"
@@ -177,11 +193,36 @@ export function ApplicationsTable({
                       <Icon name="sort-down" className={sortDirection === 'asc' ? styles.asc : undefined} />
                     </button>
                   ) : (
-                    FIELD_LABELS[field]
+                    <span aria-hidden="true">{FIELD_LABELS[field]}</span>
                   )}
                 </th>
               ))}
-              <th scope="col" className={styles.actionHead}>
+              <th className={styles.actionHead} />
+            </tr>
+          </thead>
+        </table>
+      </div>
+      <div
+        ref={scrollerRef}
+        id={panelId}
+        className={styles.scroller}
+        role="tabpanel"
+        aria-labelledby={labelledBy}
+        aria-busy={loadState === 'loading' || undefined}
+        tabIndex={0}
+        onScroll={() => scrollAlong(scrollerRef, headRef)}
+      >
+        <table className={styles.table} style={tableStyle}>
+          <caption className="sr-only">Job applications. Select a cell to edit it.</caption>
+          {cols}
+          <thead className={styles.spokenHead}>
+            <tr>
+              {fields.map((field) => (
+                <th key={field} scope="col" aria-sort={field === 'dateApplied' ? ariaSort : undefined}>
+                  <span className="sr-only">{FIELD_LABELS[field]}</span>
+                </th>
+              ))}
+              <th scope="col">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>

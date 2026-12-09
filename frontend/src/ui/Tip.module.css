@@ -1,0 +1,19 @@
+.tip {
+  position: fixed;
+  z-index: 80;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 6px 12px;
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+  /* Never in the way of the mouse it follows. */
+  pointer-events: none;
+  /* Long notes wrap, and a long unbroken word doesn't push it past the window. */
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

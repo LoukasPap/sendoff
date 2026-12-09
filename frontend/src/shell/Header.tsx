@@ -19,21 +19,12 @@ export function Header() {
 
   return (
     <header className={styles.header}>
-      <div className={styles.left}>
-        <div className={styles.brand}>
-          <span className={styles.logo}>
-            <Icon name="logo" />
-          </span>
-          <span className={styles.wordmark}>sendoff</span>
-        </div>
-        <nav className={styles.nav} aria-label="Primary">
-          <a className={styles.navItem} href="/" aria-current="page">
-            <Icon name="table" />
-            Applications
-          </a>
-        </nav>
+      <div className={styles.brand}>
+        <span className={styles.logo}>
+          <Icon name="logo" tint />
+        </span>
+        <span className={styles.name}>sendoff</span>
       </div>
-
       <div className={styles.right}>
         <span className={styles.workspace}>{user ? 'Synced to your account' : 'Saved in this browser'}</span>
         <button
@@ -81,7 +72,7 @@ export function Header() {
           authConfigured && (
             <button type="button" className="btn" onClick={() => void signIn()}>
               <Icon name="google" />
-              Sign in<span className={styles.wide}>&nbsp;with Google</span>
+              <span>Sign in with Google</span>
             </button>
           )
         )}

@@ -43,7 +43,12 @@ export function FloatingError({ anchor, id, role, children }: FloatingErrorProps
   }, [anchor])
 
   return createPortal(
-    <p id={id} role={role} className={styles.error} style={box ?? { visibility: 'hidden' }}>
+    <p
+      id={id}
+      role={role}
+      className={styles.error}
+      style={box ? { top: box.top, left: box.left, minWidth: box.width } : { visibility: 'hidden' }}
+    >
       {children}
     </p>,
     document.body,

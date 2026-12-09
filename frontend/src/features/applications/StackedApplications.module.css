@@ -13,7 +13,7 @@
 .head {
   height: 44px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--border);
+  background: var(--surface-head);
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
@@ -73,8 +73,8 @@
   padding: 14px 16px;
 }
 
-.row + .row {
-  border-top: 1px solid var(--border);
+.row:nth-child(even) {
+  background: var(--row-alt);
 }
 
 .row:hover {
@@ -126,8 +126,7 @@
 .history {
   container-type: inline-size;
   margin: 4px -16px -14px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--history-bg);
 }
 
 .draftCard {
@@ -136,7 +135,7 @@
   gap: 16px;
   padding: 20px;
   border: 1px solid var(--primary);
-  border-radius: 10px;
+  border-radius: var(--radius-node);
   background: var(--primary-soft);
 }
 

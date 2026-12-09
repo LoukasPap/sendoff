@@ -10,8 +10,9 @@
   height: 60px;
   padding: 0;
   border: 1px solid var(--primary);
-  border-radius: 20px;
+  border-radius: 50%;
   background: var(--primary);
+  color: var(--primary-contrast);
   box-shadow: var(--fab-shadow);
 }
 
@@ -29,8 +30,7 @@
   gap: 4px;
   width: 190px;
   padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-node);
   background: var(--surface);
   box-shadow: var(--shadow-popover);
 }
@@ -42,7 +42,7 @@
   height: 44px;
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-field);
   background: none;
   font-size: 14px;
   font-weight: 500;

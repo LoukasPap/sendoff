@@ -1,4 +1,5 @@
 import { Fragment, useRef, type KeyboardEvent, type Ref } from 'react'
+import { useAnchoredTip } from '../../ui/useCursorTip'
 import { FloatingError } from './FloatingError'
 import styles from './SalaryRangeInputs.module.css'
 
@@ -54,9 +55,17 @@ export function SalaryRangeInputs({
   const rootRef = useRef<HTMLDivElement>(null)
   // The editors and the add row draw the message on the page, under the inputs, so it holds no space in the table.
   const floating = size === 'editor' || size === 'editorTablet' || size === 'draft'
+  const unitHint = (
+    <>
+      Enter salary per <em>year</em>
+    </>
+  )
+  // The add row shows the hint under its inputs, and an error takes the same spot as the tip.
+  const editing = size === 'editor' || size === 'editorTablet'
+  const unitTip = useAnchoredTip(editing && !errors.salary && !errors.salaryMax ? unitHint : undefined)
   return (
     <div ref={rootRef} className={`${styles.root} ${styles[size]}`}>
-      <div className={styles.group} role="group" aria-label={`Salary in € per year, ${subject}`}>
+      <div className={styles.group} role="group" aria-label={`Salary in € per year, ${subject}`} {...unitTip.handlers}>
         {ENDS.map(({ end, word, placeholder }, index) => {
           const error = errors[end]
           const errorId = `${idPrefix}-${end}-error`
@@ -89,10 +98,11 @@ export function SalaryRangeInputs({
           )
         })}
       </div>
+      {unitTip.tip}
       {/* The forms say it in their label; in the table nothing else does, and the view may be monthly. */}
       {floating && (
         <p className={styles.unit} aria-hidden="true">
-          Enter € per year
+          {unitHint}
         </p>
       )}
       {ENDS.map(({ end }) =>

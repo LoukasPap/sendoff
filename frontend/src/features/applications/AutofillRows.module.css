@@ -15,8 +15,8 @@
   list-style: none;
 }
 
-.list > li {
-  border-bottom: 1px solid var(--border);
+.list > li:nth-child(even) {
+  background: var(--row-alt);
 }
 
 /* Tinted until there is something to review. */
@@ -89,6 +89,16 @@
   margin-left: auto;
 }
 
+.question {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Discard / Review and No / Yes share a width, so the buttons don't shift when they swap. */
+.choice {
+  min-width: 84px;
+}
+
 .remove {
   display: grid;
   place-items: center;
@@ -96,7 +106,7 @@
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-pill);
   background: none;
 }
 

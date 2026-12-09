@@ -1,140 +1,234 @@
-/* Design tokens. The Figma file defines no variables, so these are the raw values from
-   the light overview and the dark overview, named by role. */
+/* Design tokens. The Figma file defines no variables, so these are the raw values from the
+   "Soft flat" (light), "Charcoal dark" (gray, the default dark) and "Soft flat dark" (green)
+   overviews, named by role. The dark theme has two styles, picked in Board settings:
+   :root[data-theme='dark'] is the gray one and [data-dark-style='green'] overrides it. */
 :root {
   color-scheme: light;
 
-  --bg: #f7f8fa;
+  --bg: #edf1ed;
+  --chrome: #f7f9f6; /* header, unselected tabs */
   --surface: #ffffff;
-  --surface-head: #f9fafb;
-  --border: #e4e7ec;
-  --border-strong: #cdd0d5;
-  --text: #20242d;
-  --muted: #717783;
+  --surface-head: #e2eae3; /* column headings, switches, settings button */
+  --row-alt: #f5f7f4; /* every other table row */
+  --row-selected: #e1efe5; /* the row being edited or showing its history */
+  --footer-bg: #f7f9f6;
+  --field-bg: #ecf2ed; /* inputs and selects inside the status history */
+  --node-bg: #ffffff; /* status history cards */
+  --search-bg: #ffffff;
+  --connector: #cddcd1;
+  --scrollbar: #b4c8ba;
+  --border: #dfe8e1;
+  --border-strong: #cddcd1;
+  --text: #1c2b25;
+  --muted: #52635b;
 
-  --primary: #84e6c3;
-  --primary-hover: #6fdcb6;
-  --primary-contrast: #123d31;
-  --primary-text: #167454;
-  --primary-soft: #f6fffb;
-  --primary-soft-border: #b7f0d8;
-  --primary-tint: #e8f7f1;
-  --hover: rgba(22, 116, 84, 0.05);
-  --focus: #167454;
+  --primary: #115842;
+  --primary-hover: #0d4634;
+  --primary-contrast: #ffffff;
+  --primary-text: #12513e;
+  --primary-soft: #d7ede0; /* selected tab, count chip, add-status button */
+  --primary-soft-border: #a9e1c4;
+  --primary-tint: #e2f3ea;
+  --brand-mark: #a9e1c4;
+  --knob: #d7ede0;
+  --count-bg: #d7ede0;
+  --count-text: #12513e;
+  --hover: rgba(17, 88, 66, 0.06);
+  --focus: #115842;
 
-  --avatar-bg: #edf1f6;
-  --avatar-text: #54657b;
+  --avatar-bg: #e2eae3;
+  --avatar-text: #12513e;
 
-  --applied-bg: #edf1f6;
-  --applied-text: #54657b;
-  --interview-bg: #fcf3df;
-  --interview-text: #92651e;
-  --offer-bg: #e8f5ed;
-  --offer-text: #277456;
-  --rejected-bg: #f8ecee;
-  --rejected-text: #9c5d64;
+  --applied-bg: #dce9fd;
+  --applied-text: #1f55b0;
+  --interview-bg: #fdf0d7;
+  --interview-text: #79500b;
+  --offer-bg: #e2f3ea;
+  --offer-text: #176243;
+  --rejected-bg: #fbe7e5;
+  --rejected-text: #9a3b43;
   /* Accepted and Negotiation have no Figma swatch; picked to sit beside the four above. */
-  --accepted-bg: #84e6c3;
-  --accepted-text: #123d31;
+  --accepted-bg: #efe8fc;
+  --accepted-text: #6035a8;
   --negotiation-bg: #e9f1fc;
   --negotiation-text: #2f5f9e;
 
   /* Timeline points in the status history: Applied and Interview are from Figma. */
-  --point-Applied: #84e6c3;
+  --point-Applied: #1f55b0;
   --point-Interview: #eab65a;
   --point-Offer: #3fae7c;
   --point-Negotiation: #5b8fd6;
   --point-Rejected: #d9828c;
-  --point-Accepted: #167454;
+  --point-Accepted: #6035a8;
 
   /* Status history panel */
-  --history-bg: #f0faf5;
-  --history-border: #cee2d7;
-  --history-muted: #657080;
-  --history-add-bg: #d7f5e8;
-  --history-cancel-bg: #e5eee9;
-  --history-cancel-hover: #d9e6df;
-  --warning-bg: #fcf3df;
-  --warning-text: #8a5a12;
+  --history-bg: #e8f3eb;
+  --history-border: #cddcd1;
+  --history-muted: #52635b;
+  --history-add-bg: #d7ede0;
+  --history-cancel-bg: #dce9e0;
+  --history-cancel-hover: #cfe0d4;
+  --warning-bg: #fdf0d7;
+  --warning-text: #79500b;
 
   --danger: #b3261e;
   --danger-bg: #fdf0ef;
   --destructive: #d92d20;
   --destructive-bg: #fdf0ef;
-  --menu-hover: #f1f3f6;
+  --menu-hover: #e8f3eb;
 
-  --shadow-popover: 0 6px 18px rgba(32, 36, 45, 0.12);
-  --backdrop: rgba(16, 18, 23, 0.45);
+  --shadow-popover: 0 6px 18px rgba(28, 43, 37, 0.12);
+  --backdrop: rgba(16, 24, 20, 0.45);
+
+  /* Shapes: buttons, tabs and switches are pills; cards and fields are rounded. */
+  --radius-pill: 20px;
+  --radius-card: 24px;
+  --radius-node: 18px;
+  --radius-field: 12px;
+  --radius-badge: 12.5px;
+
+  /* Motion, for the animations to come. */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Mobile and tablet layouts */
-  --sheet-backdrop: rgba(14, 20, 32, 0.46);
-  --control-muted: #f3f5f8;
-  --control-muted-hover: #e9ecf1;
+  --sheet-backdrop: rgba(14, 24, 20, 0.46);
+  --control-muted: #dce9e0;
+  --control-muted-hover: #cfe0d4;
   --field-edited: #34b98a;
   --fab-shadow: 0 5px 14px rgba(10, 51, 36, 0.16);
 }
 
+/* Charcoal dark: the default dark style. */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #101217;
-  --surface: #181b22;
-  --surface-head: #1c2028;
-  --border: #303540;
-  --border-strong: #454c5a;
-  --text: #e8eaf0;
-  --muted: #a0a7b6;
+  --bg: #18191b;
+  --chrome: #202123;
+  --surface: #242527;
+  --surface-head: #323335;
+  --row-alt: #2b2c2e;
+  --row-selected: #304837;
+  --footer-bg: #222325;
+  --field-bg: #38393c;
+  --node-bg: #2c2d2f;
+  --search-bg: #28292c;
+  --connector: #566b5d;
+  --scrollbar: #4a4c50;
+  --border: #38393c;
+  --border-strong: #566b5d;
+  --text: #f0f0f1;
+  --muted: #bfc0c4;
 
-  --primary-hover: #9aedd0;
-  --primary-text: #84e6c3;
-  --primary-soft: #16282a;
-  --primary-soft-border: #2e6a58;
-  --primary-tint: #1b3a33;
-  --hover: rgba(132, 230, 195, 0.07);
-  --focus: #84e6c3;
+  --primary: #a6e5b7;
+  --primary-hover: #b9ebc7;
+  --primary-contrast: #162b1d;
+  --primary-text: #b0e9bf;
+  --primary-soft: #304c39;
+  --primary-soft-border: #3d6a4d;
+  --primary-tint: #254535;
+  --brand-mark: #a6e5b7;
+  --knob: #a6e5b7;
+  --count-bg: #303134;
+  --count-text: #d0d1d4;
+  --hover: rgba(166, 229, 183, 0.07);
+  --focus: #b0e9bf;
 
-  --avatar-bg: #273242;
-  --avatar-text: #b3c4dc;
+  --avatar-bg: #323335;
+  --avatar-text: #dbdcde;
 
-  --applied-bg: #273242;
-  --applied-text: #b3c4dc;
-  --interview-bg: #3b301d;
-  --interview-text: #e9be73;
-  --offer-bg: #1c382d;
-  --offer-text: #85d5af;
-  --rejected-bg: #3c272e;
-  --rejected-text: #e5a0ac;
-  --accepted-bg: #2e6a58;
-  --accepted-text: #c9f6e4;
+  --applied-bg: #1f3350;
+  --applied-text: #9cc3f5;
+  --interview-bg: #453824;
+  --interview-text: #f5ce87;
+  --offer-bg: #254535;
+  --offer-text: #9fe1b7;
+  --rejected-bg: #492e35;
+  --rejected-text: #ffb3bd;
+  --accepted-bg: #392d4e;
+  --accepted-text: #d5b8ff;
   --negotiation-bg: #1e2c40;
   --negotiation-text: #a9c8f2;
   --point-Negotiation: #7fa9e6;
 
-  --point-Accepted: #84e6c3;
-  --point-Applied: #b3c4dc;
+  --point-Accepted: #d5b8ff;
+  --point-Applied: #9cc3f5;
 
-  --history-bg: #142320;
-  --history-border: #2e4a40;
-  --history-muted: #a0a7b6;
-  --history-add-bg: #1b3a33;
-  --history-cancel-bg: #23332d;
-  --history-cancel-hover: #2c403a;
-  --warning-bg: #3b301d;
-  --warning-text: #e9be73;
+  --history-bg: #26382c;
+  --history-border: #3d5446;
+  --history-muted: #bfc0c4;
+  --history-add-bg: #304c39;
+  --history-cancel-bg: #36373a;
+  --history-cancel-hover: #424346;
+  --warning-bg: #453824;
+  --warning-text: #f5ce87;
 
   --danger: #f2a5ad;
   --danger-bg: #3a1f23;
   --destructive: #d92d20;
-  --destructive-bg: #3c272e;
-  --menu-hover: #273242;
+  --destructive-bg: #492e35;
+  --menu-hover: #323335;
 
   --shadow-popover: 0 6px 18px rgba(0, 0, 0, 0.5);
   --backdrop: rgba(0, 0, 0, 0.6);
 
   --sheet-backdrop: rgba(0, 0, 0, 0.55);
-  --control-muted: #252a33;
-  --control-muted-hover: #2e3440;
-  --field-edited: #84e6c3;
+  --control-muted: #36373a;
+  --control-muted-hover: #424346;
+  --field-edited: #a6e5b7;
   --fab-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* Soft flat dark: the green dark style. */
+:root[data-theme='dark'][data-dark-style='green'] {
+  --bg: #121a17;
+  --chrome: #19231e;
+  --surface: #1d2823;
+  --surface-head: #2b3932;
+  --row-alt: #222f28;
+  --row-selected: #2a4135;
+  --footer-bg: #1a251f;
+  --field-bg: #34483d;
+  --node-bg: #2b3b32;
+  --search-bg: #25342c;
+  --connector: #496457;
+  --scrollbar: #3f5d4e;
+  --border: #34483d;
+  --border-strong: #496457;
+  --text: #ecf3ef;
+  --muted: #b6c7be;
+
+  --primary: #a8e5c8;
+  --primary-hover: #bdebd5;
+  --primary-contrast: #173428;
+  --primary-text: #a9dec4;
+  --primary-soft: #2c493b;
+  --primary-soft-border: #3a6552;
+  --primary-tint: #254535;
+  --brand-mark: #a9e1c4;
+  --knob: #a8e5c8;
+  --count-bg: #2c493b;
+  --count-text: #a9dec4;
+  --hover: rgba(168, 229, 200, 0.07);
+  --focus: #a9dec4;
+
+  --avatar-bg: #2b3932;
+  --avatar-text: #a9dec4;
+
+
+  --history-bg: #22342b;
+  --history-border: #3a5246;
+  --history-muted: #b6c7be;
+  --history-add-bg: #2c493b;
+  --history-cancel-bg: #364a3f;
+  --history-cancel-hover: #405649;
+
+  --menu-hover: #2b3932;
+  --control-muted: #364a3f;
+  --control-muted-hover: #405649;
+  --field-edited: #a8e5c8;
 }
 
 *,
@@ -147,12 +241,44 @@ html {
   background: var(--bg);
 }
 
+/*
+ * Slim scrollbars in the UI's own colors, without arrow buttons, everywhere. The standard
+ * properties are only for browsers without the WebKit syntax (Firefox): where both are set,
+ * Chrome ignores the WebKit rules, and with them the table's track that starts below its header.
+ */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar) padding-box;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
 body {
   margin: 0;
   min-width: 320px;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'DM Sans Variable', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 13px;
   line-height: 1.35;
   -webkit-font-smoothing: antialiased;
@@ -160,7 +286,8 @@ body {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
   color: inherit;
 }
@@ -200,17 +327,22 @@ p {
   gap: 8px;
   height: 40px;
   padding: 0 16px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--control-muted);
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    /* A button that becomes unavailable, or available again, fades rather than blinks. */
+    opacity var(--motion-slow) ease;
 }
 
 .btn:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--hover);
+  background: var(--control-muted-hover);
 }
 
 .btn-primary {
@@ -269,5 +401,9 @@ p {
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation-duration: 2s;
+  }
+
+  .btn {
+    transition: none;
   }
 }

@@ -78,7 +78,7 @@ export function MobileAddButton({ onAdd, onFill }: MobileAddButtonProps) {
         data-add-button
         data-autofill-button
       >
-        <Icon name="plus-large" />
+        <Icon name="plus-large" tint />
       </button>
     </div>
   )

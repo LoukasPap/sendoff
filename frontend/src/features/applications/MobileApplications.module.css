@@ -33,8 +33,7 @@
 
 .card {
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -48,7 +47,6 @@
   gap: 10px;
   height: 40px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--border);
   background: var(--surface-head);
   color: var(--muted);
   font-size: 12px;
@@ -86,12 +84,11 @@
 }
 
 .table tr {
-  height: 64px;
-  border-bottom: 1px solid var(--border);
+  height: 72px;
 }
 
-.table tr:last-child {
-  border-bottom: 0;
+.table tr:nth-child(even) {
+  background: var(--row-alt);
 }
 
 .role {
@@ -100,7 +97,39 @@
   font-weight: 500;
   line-height: 20px;
   text-align: left;
-  overflow-wrap: anywhere;
+}
+
+/* One line: a long role is cut with an ellipsis so the warning icon always fits beside it. */
+.roleLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.roleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The status tag, with the date of that status beside it. */
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.metaDate {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .company {
@@ -121,11 +150,11 @@
 .view {
   display: inline-grid;
   place-items: center;
-  width: 56px;
+  width: 44px;
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 50%;
   background: var(--primary-tint);
   color: var(--primary-text);
   font-size: 12px;
@@ -155,7 +184,7 @@
   align-items: center;
   height: 44px;
   padding-left: 14px;
-  border-top: 1px solid var(--border);
+  background: var(--footer-bg);
   color: var(--muted);
   font-size: 12px;
 }

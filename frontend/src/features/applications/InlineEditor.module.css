@@ -1,23 +1,53 @@
-/* As tall as the cell it replaces (60px), so the row keeps its height while editing. */
+/*
+ * The editor looks like the cell it replaces: same height (60px), padding and type, no box of
+ * its own. The cell's background (EditableCell.module.css, .editing) shows that it is being edited.
+ */
 .editor {
   display: flex;
   flex-direction: column;
   justify-content: center;
   height: 60px;
-  padding: 0 8px;
 }
 
 .control {
   display: block;
   width: 100%;
-  height: 36px;
-  padding: 0 10px;
-  border: 2px solid var(--primary);
-  border-radius: 7px;
-  background: var(--surface);
+  min-width: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--text);
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+}
+
+input.control {
+  height: 100%;
+}
+
+/* Notes: at least the cell's 60px, more as the text needs. */
+.multiline {
+  height: auto;
+  min-height: 60px;
+  padding: 12px 0;
+}
+
+.compact.multiline {
+  min-height: 0;
+  padding: 0;
+}
+
+textarea.control {
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.control::placeholder {
+  color: var(--muted);
 }
 
 .control:focus-visible {
@@ -25,20 +55,32 @@
 }
 
 .invalid {
-  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /*
- * Tablet: the field it replaces takes 20px of height (a 28px button pulled in by 4px each side),
- * so the 36px editor is pulled in by 8px each side to take the same room.
+ * Tablet: the text sits in the row's own typography and the field it replaces takes 20px of
+ * height (a 28px button pulled in by 4px each side), so the editor is pulled in the same way.
  */
 .compact {
-  position: relative;
-  height: 36px;
-  margin: -8px -6px;
-  padding: 0;
+  height: auto;
+  margin: -4px -6px;
 }
 
 .compact .control {
-  font-size: 14px;
+  border-radius: var(--radius-field);
+  background: var(--row-selected);
+  box-shadow: inset 0 -2px 0 var(--primary);
+  padding: 4px 6px;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+.compact .invalid {
+  box-shadow: inset 0 -2px 0 var(--danger);
+}
+
+.compact input.control {
+  height: 28px;
 }

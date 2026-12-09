@@ -92,7 +92,7 @@ Every scenario also fakes Fill from link, without sign-in and without the AI ser
 | `sendoff.applications`, `sendoff.board` | A guest's applications and board settings |
 | `sendoff.tokens`, `sendoff.login` | The sign-in tokens, and the PKCE state while the sign-in popup is open |
 | `sendoff.autofill.<user>` | That user's unsaved Fill from link rows |
-| `sendoff-theme`, `sendoff-salary-period` | Light or dark, and salaries per year or month |
+| `sendoff-theme`, `sendoff-dark-style`, `sendoff-salary-period` | Light or dark, which dark style (gray or green, picked in Board settings), and salaries per year or month |
 
 ## Layout
 

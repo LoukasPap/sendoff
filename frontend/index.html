@@ -2,14 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/sendoff-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <title>sendoff — Applications</title>
+    <title>sendoff</title>
     <script>
       // Apply the saved theme before first paint to avoid a flash.
       try {
         if (localStorage.getItem('sendoff-theme') === 'dark') document.documentElement.dataset.theme = 'dark'
+        if (localStorage.getItem('sendoff-dark-style') === 'green') document.documentElement.dataset.darkStyle = 'green'
       } catch (e) {}
     </script>
   </head>

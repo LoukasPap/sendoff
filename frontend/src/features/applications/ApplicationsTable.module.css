@@ -1,25 +1,55 @@
+/*
+ * As tall as its rows, up to what is left of the window (the page, App.module.css, fits the window
+ * on desktop). Past that the rows scroll inside the card, between the header row and the footer.
+ */
 .card {
+  display: flex;
+  flex-direction: column;
+  /* Header row, a row and the footer: a short list is as tall as its rows, with no blank space. */
+  min-height: 140px;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
 .scroller {
   /* Contains the absolutely positioned screen-reader-only text of the last column. */
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   container-type: inline-size;
-  overflow-x: auto;
+  overflow: auto;
+  /* Keeps room for the scrollbar, so the columns don't shift when a filter makes rows scroll. */
+  scrollbar-gutter: stable;
+}
+
+/*
+ * The header row, outside the scroller. It keeps the same room for a scrollbar, so its columns
+ * line up with the rows', and its color carries on over that room.
+ */
+.head {
+  flex: none;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  background: var(--surface-head);
+}
+
+/* The rows' own header cells, there for screen readers only: they take no height. */
+.spokenHead th {
+  height: 0;
+  padding: 0;
+  line-height: 0;
 }
 
 .footer {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   height: 47px;
   padding: 0 16px;
-  border-top: 1px solid var(--border);
+  background: var(--footer-bg);
   color: var(--muted);
   font-size: 12px;
 }
@@ -44,8 +74,7 @@
 .th {
   height: 44px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-head);
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
@@ -60,7 +89,7 @@
   margin: 0 -6px;
   padding: 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   background: none;
   color: var(--muted);
   font-size: 12px;
@@ -76,22 +105,33 @@
 }
 
 .table :global(td) {
-  border-bottom: 1px solid var(--border);
+  transition: background-color var(--motion-fast) ease;
+}
+
+.striped :global(td) {
+  background: var(--row-alt);
 }
 
 .row:hover :global(td) {
   background: var(--hover);
 }
 
-.table tbody tr:last-child :global(td) {
-  border-bottom: 0;
+/* The row being edited, or showing its history, takes the selected tint. */
+.row.active :global(td),
+.row.active:hover :global(td) {
+  background: var(--row-selected);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table :global(td) {
+    transition: none;
+  }
 }
 
 .actionHead {
   height: 44px;
   padding: 0;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-head);
 }
 
 .actionCell {

@@ -55,6 +55,12 @@ export function formatDate(iso: string | null): string {
   return parsed ? `${MONTHS_SHORT[parsed.m - 1]} ${parsed.d}, ${parsed.y}` : '—'
 }
 
+/** "Oct 27", for tight spaces. */
+export function formatShortDate(iso: string): string {
+  const parsed = parseISO(iso)
+  return parsed ? `${MONTHS_SHORT[parsed.m - 1]} ${parsed.d}` : iso
+}
+
 /** "October 27, 2026", for accessible labels. */
 export function formatLongDate(iso: string): string {
   const parsed = parseISO(iso)

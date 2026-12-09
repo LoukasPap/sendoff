@@ -11,7 +11,7 @@ Each layer may import from the layers above it in this table, never from the one
 | `data/` | Demo and seed data | `domain/`, `lib/` |
 | `api/` | Talking to the backend, plus the local and mock versions of it | `domain/`, `lib/`, `data/` |
 | `state/` | App-wide React state: the screen-reader announcer, the theme, the salary period (shown per year or month), the viewport (desktop, tablet or mobile) | `domain/`, `lib/` |
-| `ui/` | Generic building blocks with no app knowledge: `Icon`, `Modal`, `BottomDrawer`, `ConfirmDialog`, `DatePickerModal` | `domain/`, `lib/`, `state/` |
+| `ui/` | Generic building blocks with no app knowledge: `Icon`, `Modal`, `BottomDrawer`, `ConfirmDialog`, `DatePickerModal`, `SegmentedControl`, `Tip` (with the `useCursorTip` and `useAnchoredTip` hooks) | `domain/`, `lib/`, `state/` |
 | `shell/` | The page frame around the features: `Header`, `GuestImportDialog` | everything above, not `features/` |
 | `features/<name>/` | One part of the app: its components, hooks and styles | everything above |
 | `App.tsx`, `main.tsx` | Wiring the features into the page | everything |
@@ -42,7 +42,7 @@ desktop, the stacked list on tablet, the cards and drawers on mobile.
 | `ApplicationFormDrawer.tsx` | Mobile: the add and edit form drawer. Editing includes the status history, saved with the fields |
 | `ApplicationForm.tsx`, `FormTextField.tsx` | The add and edit form fields, shared by the tablet card and the mobile drawer |
 | `useRowControls.ts`, `RowExtras.tsx` | Shared by desktop and tablet: cell editing, the open history, the row menu, and the history panel and confirm dialogs under the rows |
-| `EditableCell.tsx`, `InlineEditor.tsx`, `NotesEditor.tsx`, `SaveFeedback.tsx`, `DateAppliedNote.tsx` | Editing one cell |
+| `EditableCell.tsx`, `InlineEditor.tsx`, `SaveFeedback.tsx`, `DateAppliedNote.tsx` | Editing one cell |
 | `SalaryRangeInputs.tsx`, `SalaryRangeEditor.tsx` | The salary is a minimum and an optional maximum. The inputs are shared by the add row, the add and edit form and the cell editor, which edits both ends of one cell |
 | `SalaryPeriodSwitch.tsx` | Shows salaries per year or month: in the toolbar, and in Board settings on mobile |
 | `FloatingError.tsx` | An error message drawn on the page under an input, so it holds no space and the table can't clip it. Used by the add row and the salary editors |

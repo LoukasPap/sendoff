@@ -23,7 +23,7 @@ export function EmptyState({ onAdd, layout = 'row', body = EMPTY_BODY, columns }
       body={body}
       action={
         <button type="button" className="btn btn-primary" onClick={onAdd}>
-          <Icon name="plus" />
+          <Icon name="plus" tint />
           Add your first application
         </button>
       }

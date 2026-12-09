@@ -2,13 +2,15 @@
   position: fixed;
   z-index: 30;
   margin: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--danger);
-  border-radius: 7px;
-  background: var(--surface);
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 6px 12px;
+  border-radius: var(--radius-field);
+  background: var(--danger-bg);
+  box-shadow: var(--shadow-popover);
   color: var(--danger);
   font-size: 12px;
+  font-weight: 500;
   /* Never in the way of a click on the row or the next input. */
   pointer-events: none;
 }

@@ -14,7 +14,7 @@ const dots: Record<Status, IconName> = {
 export function StatusBadge({ status }: { status: Status }) {
   return (
     <span className={`${styles.badge} ${styles[status]}`}>
-      <Icon name={dots[status]} />
+      <Icon name={dots[status]} tint />
       {status}
     </span>
   )

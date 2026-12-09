@@ -34,8 +34,8 @@
   height: 40px;
   padding: 0 10px;
   border: 1px solid var(--primary-soft-border);
-  border-radius: 7px;
-  background: var(--surface);
+  border-radius: var(--radius-field);
+  background: var(--field-bg);
   color: var(--text);
   font-size: 13px;
 }

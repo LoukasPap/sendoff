@@ -23,12 +23,6 @@
   gap: 10px;
 }
 
-.titleRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .title {
   font-size: 28px;
   font-weight: 400;
@@ -52,16 +46,26 @@
   gap: 14px;
 }
 
+/* Floats over the page at the bottom centre, so showing it never moves the page. */
 .notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 60;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  border-radius: 8px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: var(--radius-node);
   background: var(--offer-bg);
+  box-shadow: var(--shadow-popover);
   color: var(--offer-text);
   font-size: 13px;
   font-weight: 500;
+  transform: translateX(-50%);
 }
 
 .noticeActions {
@@ -85,6 +89,43 @@
   gap: 7px;
   color: var(--muted);
   font-size: 12px;
+}
+
+/*
+ * Desktop: the page is exactly as tall as the window, so it never scrolls itself. The table
+ * takes the height that is left and scrolls its rows inside.
+ */
+@media (min-width: 1100px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  .main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 0;
+  }
+
+  .pageHeader {
+    flex: none;
+  }
+
+  .area {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+/* Small laptops: less side padding, so the table fits without scrolling sideways. */
+@media (max-width: 1279px) {
+  .main {
+    padding-inline: 24px;
+  }
 }
 
 /* Tablet (768px design) */
@@ -128,6 +169,11 @@
 
   .area {
     gap: 12px;
+  }
+
+  /* Above the floating add button. */
+  .notice {
+    bottom: 96px;
   }
 }
 

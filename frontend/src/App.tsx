@@ -150,10 +150,8 @@ export default function App() {
       <main className={styles.main}>
         <div className={styles.pageHeader}>
           <div className={styles.intro}>
-            <div className={styles.titleRow}>
-              <h1 className={styles.title}>Applications</h1>
-            </div>
-            <p className={styles.subtitle}>Every opportunity, one place. Keep your job search moving.</p>
+            <h1 className={styles.title}>Applications</h1>
+            <p className={styles.subtitle}>Track your job search in one place.</p>
           </div>
           {viewport !== 'mobile' && (
             <div className={styles.headerActions}>
@@ -176,7 +174,7 @@ export default function App() {
                 aria-disabled={draft.draftOpen || undefined}
                 data-add-button
               >
-                <Icon name="plus" />
+                <Icon name="plus" tint />
                 Add application
               </button>
             </div>

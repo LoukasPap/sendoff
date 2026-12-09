@@ -9,19 +9,33 @@
   background: var(--backdrop);
 }
 
+/*
+ * The box clips what is inside it to its rounded corners, so a scrollbar stays within the box.
+ * The title and the buttons stay in place; only the content between them scrolls.
+ */
 .dialog {
+  display: flex;
+  flex-direction: column;
   max-width: 100%;
   max-height: calc(100vh - 32px);
-  overflow: auto;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  overflow: hidden;
+  padding: 24px 0;
+  border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--shadow-popover);
 }
 
 .header {
+  flex: none;
   margin-bottom: 16px;
+  padding: 0 24px;
+}
+
+.content {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 24px;
+  overflow-y: auto;
 }
 
 .title {
@@ -39,8 +53,10 @@
 
 .footer {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
+  padding: 0 24px;
 }

@@ -1,31 +1,34 @@
 /*
- * Desktop: the 220 x 60 cell from the design, floating over the table so the column and the row
- * keep their size. Two 81px inputs fit its 188px of content.
+ * Desktop: edits in the cell like every other cell: same 60px height and padding, no box of its
+ * own. The cell's background and underline (EditableCell.module.css, .editing) mark it as edited.
  */
 .editor {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 3;
   display: flex;
   flex-direction: column;
   justify-content: center;
   box-sizing: border-box;
-  width: 220px;
   height: 60px;
-  padding: 0 14px;
-  border: 2px solid var(--primary);
-  background: var(--surface);
+  padding: 0 16px;
 }
 
-/* Tablet: the inputs (77px each, 180px in all) float over the row's salary field and what follows it. */
+/*
+ * Tablet: the two inputs need more room than the row's salary field has, so the editor floats
+ * over the row's salary field and what follows it, and draws the edit surface itself.
+ */
 .compact {
+  position: absolute;
   top: 50%;
   left: -6px;
+  z-index: 3;
   width: 192px;
   height: auto;
   padding: 6px;
-  border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-field);
+  background: var(--row-selected);
+  box-shadow: inset 0 -2px 0 var(--primary), var(--shadow-popover);
   transform: translateY(-50%);
+}
+
+.compact:has([aria-invalid='true']) {
+  box-shadow: inset 0 -2px 0 var(--danger), var(--shadow-popover);
 }
