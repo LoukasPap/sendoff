@@ -6,23 +6,51 @@ A job-application tracker: a spreadsheet-like table of the jobs you applied to, 
 
 ## Architecture
 
-```
-Browser ── Route 53 (sendoff.online) ── CloudFront (ACM certificate, HSTS) ── S3 (React app)
-   │
-   └── API Gateway (HTTP API, api.sendoff.online) ──┬── Lambda "api" (Express) ── DynamoDB "applications"
-                                                    │                                   │ stream
-                                                    │                      Lambda "publisher"
-                                                    │                                   │
-                                                    │                      EventBridge bus "sendoff"
-                                                    │                                   │ rule "activity"
-                                                    │        SQS ── Lambda "worker" ── DynamoDB "application-activity"
-                                                    │         └── DLQ (failed messages, alarm emails the operator)
-                                                    └── /ai/*: Lambda "ai-api" (FastAPI) ── Groq (LLM)
-Sign-in: Cognito Hosted UI, Google only.
+```mermaid
+flowchart LR
+    user([Browser])
+
+    subgraph site["sendoff.online"]
+        dns["Route 53"]
+        cdn["CloudFront<br/>ACM certificate, HSTS"]
+        s3[("S3<br/>React app")]
+    end
+
+    subgraph cloud["api.sendoff.online"]
+        gw["API Gateway<br/>HTTP API"]
+        api["Lambda api<br/>Express"]
+        ai["Lambda ai-api<br/>FastAPI"]
+        apps[("DynamoDB<br/>applications")]
+        pub["Lambda publisher"]
+        bus{{"EventBridge bus<br/>sendoff"}}
+        sqs["SQS"]
+        dlq["Dead-letter queue<br/>alarm emails the operator"]
+        worker["Lambda worker"]
+        activity[("DynamoDB<br/>application-activity")]
+    end
+
+    cognito["Cognito Hosted UI<br/>Google sign-in only"]
+    groq["Groq<br/>LLM"]
+    local[("localStorage<br/>in the browser")]
+
+    user --> dns --> cdn --> s3
+    user -.->|"guest: no API calls, data stays here"| local
+    user -.->|"sign in"| cognito
+    user -->|"signed in: API calls with the Cognito token"| gw
+    gw -->|"/ai/* (token checked here)"| ai
+    gw -->|"everything else"| api
+    ai --> groq
+    api --> apps
+    apps -->|"stream"| pub
+    pub --> bus
+    bus -->|"rule: activity"| sqs
+    sqs --> worker
+    sqs -.->|"messages that keep failing"| dlq
+    worker --> activity
 ```
 
 - **Frontend** (`frontend/`): React 19, TypeScript, Vite, served from S3 through CloudFront. Guests use `localStorage`; on sign-in their applications are imported to the account.
-- **API** (`backend/`): Express 5 on Node, run on Lambda through `serverless-http`. Validates input with Zod, verifies Cognito access tokens, and stores applications in DynamoDB. An application's salary is one value or a range ([docs/salary-range.md](docs/salary-range.md)).
+- **API** (`backend/`): Express 5 on Node, run on Lambda through `serverless-http`. Validates input with Zod, verifies Cognito access tokens, and stores applications in DynamoDB. An application's salary is one value or a range ([docs/salary-range.md](docs/salary-range.md)). See [backend/README.md](backend/README.md).
 - **AI service** (`ai/`): Python and FastAPI, run on Lambda as an arm64 container image through Mangum. API Gateway sends every `/ai/*` route to it and everything else to the Node API; the gateway checks the Cognito token on `/ai/*` (only `/ai/health` and CORS preflights are open). `POST /ai/autofill` turns a job link or pasted text into the values for a new application: it reads the page without the LLM first and asks the LLM only for what is still empty. The LLM is an open-weight model on Groq, called through LangChain. The Groq key is in SSM Parameter Store, and the image is built and pushed to ECR by CI. See [ai/README.md](ai/README.md).
 - **Events**: the API only writes to DynamoDB. The table's stream feeds a publisher Lambda that turns each change into a domain event (`application.created`, `.updated`, `.archived`, `.deleted`) and puts it on an EventBridge bus, so no event is lost when a write succeeds. A rule routes events to SQS, where a worker Lambda writes an activity log; messages that keep failing go to a dead-letter queue. Event ids come from the stream record, so retries never log an event twice.
 - **Logging**: structured JSON logs, readable in CloudWatch Logs Insights: Pino in the API, one line per request tagged with the API Gateway request id, and one line per autofill call in the AI service.
@@ -73,7 +101,7 @@ npm install
 npm run dev
 ```
 
-Locally the API and the AI service run with `AUTH_MODE=dev`, which trusts an `x-dev-user-id` header instead of a real sign-in. Without `VITE_API_URL` the frontend runs on an in-memory mock. `VITE_AI_URL` in `frontend/.env.example` points Fill from link at the local AI service.
+Locally the API and the AI service run with `AUTH_MODE=dev`, which trusts an `x-dev-user-id` header instead of a real sign-in. The frontend uses them when `frontend/.env.local` sets `VITE_API_URL` and `VITE_DEV_USER_ID` (the dev user it counts as signed in as), and `VITE_AI_URL` to point Fill from link at the local AI service. Without a sign-in it is a guest, saved in the browser, and `?scenario=` in the URL uses an in-memory mock (see below). See [frontend/README.md](frontend/README.md).
 
 ### Useful commands
 
@@ -143,6 +171,7 @@ backend/
   lambda/                Lambda handlers (api, publisher, worker)
   src/                   Express app, routes, auth, repository, stream-to-event mapping, publisher, logger
   test/                  API, events, publisher, worker and Lambda tests
+  README.md              the API, events and configuration in detail
 ai/
   sendoff_ai/            FastAPI app, autofill (page readers and the LLM step), safe fetching, auth, LLM setup
   tests/
