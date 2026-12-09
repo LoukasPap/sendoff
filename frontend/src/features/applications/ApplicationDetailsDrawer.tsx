@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { formatDate } from '../../lib/dates'
 import { formatSalary, linkLabel, pluralise } from '../../lib/format'
+import { useSalaryPeriod } from '../../state/salaryPeriod'
 import { hasDate } from '../../domain/statusHistory'
 import type { Application } from '../../domain/types'
 import { BottomDrawer } from '../../ui/BottomDrawer'
@@ -44,12 +45,13 @@ export function ApplicationDetailsDrawer({
   onPeekedChange,
 }: ApplicationDetailsDrawerProps) {
   const titleId = useId()
+  const { period } = useSalaryPeriod()
   const historyId = useId()
   const stepsId = useId()
   const [expanded, setExpanded] = useState(false)
   const steps = app.statusHistory
   const details: [string, string][] = [
-    ['Salary · EUR / year', formatSalary(app.salary, app.salaryMax)],
+    [`Salary · EUR / ${period}`, formatSalary(app.salary, app.salaryMax, period)],
     ['Found at', app.foundAt || '—'],
   ]
 

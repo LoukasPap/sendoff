@@ -2,8 +2,10 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { tabId } from '../../lib/ids'
 import { STATUS_FILTERS, type StatusFilter } from '../../domain/types'
 import type { BoardSettings } from '../../domain/boardSettings'
+import { useSalaryPeriod } from '../../state/salaryPeriod'
 import { Icon } from '../../ui/Icon'
 import { BoardSettingsDialog } from './BoardSettingsDialog'
+import { SalaryPeriodSwitch } from './SalaryPeriodSwitch'
 import styles from './Toolbar.module.css'
 
 interface ToolbarProps {
@@ -21,6 +23,7 @@ interface ToolbarProps {
 
 export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, saving, panelId, board, onBoardSave }: ToolbarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const { period, setPeriod } = useSalaryPeriod()
   const searchRef = useRef<HTMLInputElement>(null)
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -99,10 +102,10 @@ export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, 
             </>
           )}
         </p>
-        <p className={styles.convention}>
-          <Icon name="info" />
-          Salaries in EUR / year
-        </p>
+        <div className={styles.convention}>
+          Salaries in EUR per
+          <SalaryPeriodSwitch value={period} onChange={setPeriod} />
+        </div>
         <button
           type="button"
           className={styles.settings}

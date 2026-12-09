@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import { completeSignIn } from './api/auth'
 import { AnnouncerProvider } from './state/announcer.tsx'
+import { SalaryPeriodProvider } from './state/salaryPeriod.tsx'
 import { ThemeProvider } from './state/theme.tsx'
 
 // Coming back from the sign-in page, the tokens must be stored before the first render,
@@ -16,9 +17,11 @@ if (!inPopup) {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ThemeProvider>
-        <AnnouncerProvider>
-          <App />
-        </AnnouncerProvider>
+        <SalaryPeriodProvider>
+          <AnnouncerProvider>
+            <App />
+          </AnnouncerProvider>
+        </SalaryPeriodProvider>
       </ThemeProvider>
     </StrictMode>,
   )

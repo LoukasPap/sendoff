@@ -1,5 +1,7 @@
 import type { SalaryRange } from './types'
 
+export type SalaryPeriod = 'year' | 'month'
+
 /** The messages the server sends for a bad salary range (see docs/salary-range.md). */
 export const SALARY_MESSAGES = {
   negative: 'Salary can’t be negative.',

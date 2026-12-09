@@ -3,13 +3,14 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-/* Mobile drawer: role and company take the full width, the short fields pair up. */
+/* Mobile drawer: role, company and the job link take the full width, the short fields pair up. */
 .sheet {
   gap: 14px;
 }
 
 .sheet .role,
-.sheet .company {
+.sheet .company,
+.sheet .url {
   grid-column: 1 / -1;
 }
 

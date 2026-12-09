@@ -89,6 +89,12 @@ export function SalaryRangeInputs({
           )
         })}
       </div>
+      {/* The forms say it in their label; in the table nothing else does, and the view may be monthly. */}
+      {floating && (
+        <p className={styles.unit} aria-hidden="true">
+          Enter € per year
+        </p>
+      )}
       {ENDS.map(({ end }) =>
         !errors[end] ? null : floating ? (
           <FloatingError key={end} anchor={rootRef} id={`${idPrefix}-${end}-error`} role="alert">
