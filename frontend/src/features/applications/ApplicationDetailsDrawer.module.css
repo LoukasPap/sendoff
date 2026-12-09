@@ -222,7 +222,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-field);
   background: var(--warning-bg);
   color: var(--warning-text);
   font-size: 12px;

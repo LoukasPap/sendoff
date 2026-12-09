@@ -1,5 +1,6 @@
 import { pluralise } from '../../lib/format'
 import { Icon } from '../../ui/Icon'
+import { useAnchoredTip } from '../../ui/useCursorTip'
 import styles from './StaleWarning.module.css'
 
 interface StaleWarningProps {
@@ -18,27 +19,35 @@ interface StaleWarningProps {
  */
 export function StaleWarning({ days, label, historyOpen, historyId, onToggleHistory }: StaleWarningProps) {
   const quiet = `No status change in ${pluralise(days, 'day')}`
+  const tip = useAnchoredTip(quiet)
   return (
-    <button
-      type="button"
-      className={styles.warning}
-      title={quiet}
-      aria-label={`${quiet}. Update the status of ${label}`}
-      aria-expanded={historyOpen}
-      aria-controls={historyOpen ? historyId : undefined}
-      onClick={onToggleHistory}
-    >
-      <Icon name="alert" />
-    </button>
+    <>
+      <button
+        type="button"
+        className={styles.warning}
+        aria-label={`${quiet}. Update the status of ${label}`}
+        aria-expanded={historyOpen}
+        aria-controls={historyOpen ? historyId : undefined}
+        onClick={onToggleHistory}
+        {...tip.handlers}
+      >
+        <Icon name="alert" />
+      </button>
+      {tip.tip}
+    </>
   )
 }
 
 /** The same warning where there is no room for a button: an icon with a spoken label. */
 export function StaleMark({ days }: { days: number }) {
+  const tip = useAnchoredTip(`No status change in ${pluralise(days, 'day')}`)
   return (
-    <span className={styles.mark} title={`No status change in ${pluralise(days, 'day')}`}>
-      <Icon name="alert" />
-      <span className="sr-only">, no status change in {pluralise(days, 'day')}</span>
-    </span>
+    <>
+      <span className={styles.mark} {...tip.handlers}>
+        <Icon name="alert" />
+        <span className="sr-only">, no status change in {pluralise(days, 'day')}</span>
+      </span>
+      {tip.tip}
+    </>
   )
 }

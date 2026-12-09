@@ -1,26 +1,25 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Icon } from '../../ui/Icon'
+import { Tip } from '../../ui/Tip'
 import styles from './AiMark.module.css'
 
-const TEXT = 'Filled by AI. Check it before saving.'
-const WIDTH = 220
+const TEXT = 'Found by AI. Check it before saving.'
 
-/** The sparkle next to a field the AI filled, with its note on hover, focus and tap. */
+/** The sparkle next to a field the AI found a value for, with its note on hover, focus and tap. */
 export function AiMark({ className = '' }: { className?: string }) {
-  const [tip, setTip] = useState<{ top: number; left: number } | null>(null)
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
 
   function show(button: HTMLElement) {
     const rect = button.getBoundingClientRect()
-    setTip({ top: rect.bottom + 4, left: Math.max(8, Math.min(rect.left, window.innerWidth - WIDTH - 8)) })
+    setAt({ x: rect.left, y: rect.bottom })
   }
 
   useEffect(() => {
-    if (!tip) return
-    const hide = () => setTip(null)
+    if (!at) return
+    const hide = () => setAt(null)
     window.addEventListener('scroll', hide, true)
     return () => window.removeEventListener('scroll', hide, true)
-  }, [tip])
+  }, [at])
 
   return (
     <>
@@ -29,20 +28,18 @@ export function AiMark({ className = '' }: { className?: string }) {
         className={`${styles.mark} ${className}`}
         aria-label={TEXT}
         onMouseEnter={(event) => show(event.currentTarget)}
-        onMouseLeave={() => setTip(null)}
+        onMouseLeave={() => setAt(null)}
         onFocus={(event) => show(event.currentTarget)}
-        onBlur={() => setTip(null)}
+        onBlur={() => setAt(null)}
         onClick={(event) => show(event.currentTarget)}
       >
-        <Icon name="sparkle" />
+        <Icon name="sparkle" tint />
       </button>
-      {tip &&
-        createPortal(
-          <span className={styles.tip} style={{ ...tip, width: WIDTH }} aria-hidden="true">
-            {TEXT}
-          </span>,
-          document.body,
-        )}
+      {at && (
+        <Tip x={at.x} y={at.y} dx={0} dy={6}>
+          {TEXT}
+        </Tip>
+      )}
     </>
   )
 }

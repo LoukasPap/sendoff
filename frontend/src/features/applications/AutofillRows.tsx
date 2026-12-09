@@ -68,6 +68,10 @@ function Item({ row, place, actions }: { row: AutofillRow; place: number; action
   const title = suggestion?.role ?? inputLabel(row.input)
   const reviewing = actions.reviewingId === row.id
   const removeLabel = state === 'waiting' ? 'Remove from the queue' : 'Dismiss'
+  // Discarding is confirmed in the row itself: the same two buttons turn into No and Yes, so focus stays put.
+  const [confirming, setConfirming] = useState(false)
+  const asking = confirming && state === 'needs-review' && !reviewing
+  const questionId = `${row.id}-discard-question`
 
   return (
     <div className={`${styles.item} ${state === 'needs-review' ? styles.ready : ''}`}>
@@ -91,21 +95,32 @@ function Item({ row, place, actions }: { row: AutofillRow; place: number; action
         )}
       </div>
       <div className={styles.actions}>
+        {asking && (
+          <span id={questionId} className={styles.question} role="status">
+            Are you sure?
+          </span>
+        )}
         {state === 'needs-review' && !reviewing && (
-          <button type="button" className="btn" aria-label={`Discard ${title}`} onClick={() => actions.onRemove(row.id)}>
-            Discard
+          <button
+            type="button"
+            className={`btn ${styles.choice}`}
+            aria-label={asking ? `No, keep ${title}` : `Discard ${title}`}
+            aria-describedby={asking ? questionId : undefined}
+            onClick={() => setConfirming(!asking)}
+          >
+            {asking ? 'No' : 'Discard'}
           </button>
         )}
         {state === 'needs-review' && (
           <button
             type="button"
-            className="btn btn-primary"
-            aria-label={`Review ${title}`}
-            aria-disabled={actions.draftOpen || undefined}
+            className={`btn ${asking ? 'btn-destructive' : 'btn-primary'} ${styles.choice}`}
+            aria-label={asking ? `Yes, discard ${title}` : `Review ${title}`}
+            aria-disabled={(!asking && actions.draftOpen) || undefined}
             data-autofill-review={row.id}
-            onClick={() => actions.onReview(row.id)}
+            onClick={() => (asking ? actions.onRemove(row.id) : actions.onReview(row.id))}
           >
-            Review
+            {asking ? 'Yes' : 'Review'}
           </button>
         )}
         {state === 'needs-description' && (

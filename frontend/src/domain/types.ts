@@ -35,19 +35,25 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
   dateApplied: 'Date applied',
 }
 
-/** Column widths from the design, used as proportions. */
-export const COLUMN_WIDTHS: Record<FieldKey, number> = {
-  role: 250,
-  company: 166,
+/**
+ * Columns that keep their width: they hold a badge, a date or a salary range that mustn't wrap.
+ * The others (role, company, found at, notes) share what is left of the table's width.
+ */
+export const COLUMN_WIDTHS: Partial<Record<FieldKey, number>> = {
   salary: 158, // wide enough for a range such as "€170,000 – 190,000"
-  status: 156,
-  foundAt: 152,
-  notes: 320,
-  dateApplied: 132,
+  status: 148,
+  dateApplied: 124,
+}
+
+/** The share of the table's width taken by each flexible column. Notes takes the rest. */
+export const COLUMN_SHARES: Partial<Record<FieldKey, number>> = {
+  role: 17,
+  company: 11,
+  foundAt: 10,
 }
 
 /** Width of the trailing row-actions column (the stale warning and the ⋮ button). */
-export const ACTION_COLUMN_WIDTH = 92
+export const ACTION_COLUMN_WIDTH = 80
 
 /** The columns the board settings can hide. The rest are always shown. */
 export const HIDEABLE_FIELDS = ['foundAt', 'notes', 'dateApplied'] as const satisfies readonly FieldKey[]

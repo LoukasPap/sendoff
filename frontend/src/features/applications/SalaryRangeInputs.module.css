@@ -1,7 +1,7 @@
 /* The sizes come from the Figma "Salary range inputs": --h is the input height. */
 .root {
   --h: 40px;
-  --radius: 5px;
+  --radius: var(--radius-field);
   --size: 13px;
   --line: 18px;
   min-width: 0;
@@ -75,6 +75,59 @@
 .invalid:focus-visible {
   border-color: var(--danger);
   box-shadow: 0 0 0 1px var(--danger);
+}
+
+/*
+ * In a table cell the inputs have no box: the text stays where the cell's text is, and the cell
+ * (or the floating editor) shows that it is being edited.
+ */
+.editor .control,
+.editorTablet .control {
+  height: var(--h);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.editor .invalid,
+.editorTablet .invalid {
+  color: var(--danger);
+}
+
+.editor .unit,
+.editorTablet .unit {
+  display: none;
+}
+
+/* The forms and the add row use the same fields as the rest of the form. */
+.draft .control,
+.card .control,
+.sheet .control {
+  padding: 0 12px;
+  border-color: transparent;
+  border-radius: var(--radius-field);
+  background: var(--field-bg);
+}
+
+.draft .control:focus-visible,
+.card .control:focus-visible,
+.sheet .control:focus-visible,
+.draft .edited,
+.card .edited,
+.sheet .edited {
+  box-shadow: none;
+  border: 2px solid var(--field-edited);
+  padding: 0 11px;
+}
+
+.draft .invalid,
+.card .invalid,
+.sheet .invalid {
+  border: 2px solid var(--danger);
+  padding: 0 11px;
+  box-shadow: none;
 }
 
 .separator {

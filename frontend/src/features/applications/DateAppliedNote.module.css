@@ -4,15 +4,31 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-node);
   background: var(--surface);
   box-shadow: var(--shadow-popover);
 }
 
 .text {
+  color: var(--text);
   font-size: 12px;
   line-height: 17px;
+}
+
+/* The action reads as a small pill, like the other secondary buttons. */
+.note button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.note button:hover {
+  background: var(--hover);
 }

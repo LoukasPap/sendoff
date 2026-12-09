@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { todayISO } from '../../lib/dates'
+import { formatShortDate, todayISO } from '../../lib/dates'
 import { focusWhenReady, viewSelector } from '../../lib/focus'
 import { describe, pluralise } from '../../lib/format'
 import { useAnnounce } from '../../state/announcer'
-import { staleFor } from '../../domain/statusHistory'
+import { hasDate, staleFor } from '../../domain/statusHistory'
 import type { Application } from '../../domain/types'
+import { StatusBadge } from '../status-history/StatusBadge'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { Icon } from '../../ui/Icon'
 import { ApplicationDetailsDrawer } from './ApplicationDetailsDrawer'
@@ -16,6 +17,19 @@ import { MovedNote } from './MovedNote'
 import movedStyles from './MovedNote.module.css'
 import { StaleMark } from './StaleWarning'
 import { EmptyState, LoadError, LoadingBlock, NoResults } from './TableStates'
+
+/** The current status as its coloured tag, with the date it happened ("Oct 30"). */
+function StatusLine({ app }: { app: Application }) {
+  const last = app.statusHistory[app.statusHistory.length - 1]
+  return (
+    <span className={styles.meta}>
+      <StatusBadge status={last.status} />
+      {hasDate(last.status) && (
+        <span className={styles.metaDate}>{last.date ? formatShortDate(last.date) : 'Date needed'}</span>
+      )}
+    </span>
+  )
+}
 
 interface Viewing {
   id: string
@@ -126,13 +140,11 @@ export function MobileApplications({
                 inert={movedTo !== undefined}
               >
                 <th scope="row" className={styles.role}>
-                  {app.role}
-                  {stale !== null && (
-                    <>
-                      {' '}
-                      <StaleMark days={stale} />
-                    </>
-                  )}
+                  <span className={styles.roleLine}>
+                    {stale !== null && <StaleMark days={stale} />}
+                    <span className={styles.roleText}>{app.role}</span>
+                  </span>
+                  <StatusLine app={app} />
                 </th>
                 <td className={styles.company}>{app.company}</td>
                 <td className={styles.action}>

@@ -20,7 +20,7 @@
   width: 56px;
   height: 56px;
   margin-bottom: 8px;
-  border-radius: 14px;
+  border-radius: var(--radius-node);
   background: var(--primary-tint);
 }
 

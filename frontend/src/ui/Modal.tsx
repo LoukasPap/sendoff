@@ -66,7 +66,7 @@ export function Modal({ title, description, onClose, children, footer, initialFo
             </p>
           )}
         </div>
-        {children}
+        {children && <div className={styles.content}>{children}</div>}
         <div className={styles.footer}>{footer}</div>
       </div>
     </div>,

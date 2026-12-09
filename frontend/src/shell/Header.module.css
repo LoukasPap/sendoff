@@ -1,66 +1,45 @@
 .header {
   display: flex;
+  /* The page is a column that fits the window; the header must never give up height to the list. */
+  flex: none;
   align-items: stretch;
   justify-content: space-between;
   height: 72px;
-  padding: 0 48px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.left,
-.right {
-  display: flex;
-  align-items: center;
-}
-
-.left {
-  gap: 44px;
-}
-
-.right {
-  gap: 14px;
+  /* The same edges as the page below (App.module.css): its content is at most 1440px wide. */
+  padding: 0 max(48px, calc((100% - 1440px) / 2 + 48px));
+  /* No bar of its own: it sits on the page background. */
+  background: none;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0px;
 }
 
+/* Just the plane, no tile behind it: green on the light page, white on the dark one. */
 .logo {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--primary);
+  width: 32px;
+  height: 32px;
+  color: var(--primary-text);
 }
 
-.wordmark {
+:global(:root[data-theme='dark']) .logo {
+  color: #fff;
+}
+
+.name {
   font-size: 20px;
-  line-height: normal;
+  font-weight: 500;
 }
 
-.nav {
-  display: flex;
-  align-self: stretch;
-}
-
-.navItem {
+.right {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-top: 2px;
-  border-bottom: 2px solid var(--primary);
-  color: var(--primary-text);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.navItem:focus-visible {
-  outline-offset: -2px;
+  gap: 14px;
 }
 
 .workspace {
@@ -73,26 +52,21 @@
   position: relative;
   display: flex;
   flex: none;
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 100px;
-  background: var(--surface);
-}
-
-.switch:hover {
-  background: var(--hover);
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-head);
 }
 
 .knob {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 32px;
-  height: 32px;
-  border-radius: 100px;
-  background: var(--primary);
-  transition: transform 0.18s ease;
+  top: 2px;
+  left: 2px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: var(--knob);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 
 .dark .knob {
@@ -103,14 +77,28 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+}
+
+/* The icon the knob sits under. */
+.switch:not(.dark) .option:nth-of-type(2) {
+  color: var(--primary-text);
+}
+
+.dark .option:nth-of-type(3) {
+  color: var(--primary-contrast);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .knob {
     transition: none;
   }
+}
+
+.switch:hover .knob {
+  filter: brightness(0.97);
 }
 
 .profile {
@@ -132,12 +120,15 @@
   object-fit: cover;
 }
 
-/* Tablet (768px design) */
-@media (max-width: 1099px) {
+/* Small laptops and tablets: the page's side padding drops to 24px (App.module.css). */
+@media (max-width: 1279px) {
   .header {
     padding: 0 24px;
   }
+}
 
+/* Tablet (768px design) */
+@media (max-width: 1099px) {
   .workspace {
     display: none;
   }
@@ -150,16 +141,8 @@
     padding: 0 16px;
   }
 
-  .nav {
-    display: none;
-  }
-
+  /* The account and the appearance live in the board settings on mobile. */
   .right {
-    gap: 8px;
-  }
-
-  /* "Sign in with Google" shortens to "Sign in" next to the Google icon. */
-  .wide {
     display: none;
   }
 }

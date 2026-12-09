@@ -6,10 +6,10 @@ import { FIELD_LABELS, type Application, type FieldKey, type FieldValue, type Sa
 import { DateAppliedNote } from './DateAppliedNote'
 import styles from './EditableCell.module.css'
 import { InlineEditor, type EditorExit } from './InlineEditor'
-import { NotesEditor } from './NotesEditor'
 import { SalaryRangeEditor } from './SalaryRangeEditor'
 import { SaveFeedback } from './SaveFeedback'
 import { Icon } from '../../ui/Icon'
+import { useCursorTip } from '../../ui/useCursorTip'
 import { useSalaryPeriod } from '../../state/salaryPeriod'
 
 export type CommitVia = EditorExit | 'select' | 'save'
@@ -62,6 +62,8 @@ export function EditableCell({
   const text = displayValue(shown, field, period)
   const target = describe(app)
   const cellAttr = { 'data-cell': cellKey(app.id, field) }
+  // The notes are clipped in the table, so hovering them shows the whole text beside the mouse.
+  const noteTip = useCursorTip(field === 'notes' && !editing && text !== '—' ? text : undefined)
 
   let body
   if (editing && field === 'salary') {
@@ -74,7 +76,7 @@ export function EditableCell({
         onCancel={() => onCancel(true)}
       />
     )
-  } else if (editing && field !== 'dateApplied' && field !== 'notes' && field !== 'salary') {
+  } else if (editing && field !== 'dateApplied' && field !== 'salary') {
     body = (
       <InlineEditor
         field={field}
@@ -105,18 +107,11 @@ export function EditableCell({
             if (!saving && !editing) onStartEdit()
           }}
           {...cellAttr}
+          {...noteTip.handlers}
         >
           <Value field={field} text={text} />
         </button>
-        {editing && field === 'notes' && anchor && (
-          <NotesEditor
-            anchor={anchor}
-            initialValue={toInputValue(current as string | number | null)}
-            label={`${label}, ${target}`}
-            onCommit={onCommit}
-            onCancel={() => onCancel(true)}
-          />
-        )}
+        {noteTip.tip}
         {editing && field === 'dateApplied' && anchor && (
           <DateAppliedNote anchor={anchor} onOpenHistory={onOpenHistory} onClose={onCancel} />
         )}

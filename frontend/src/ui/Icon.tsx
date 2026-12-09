@@ -48,7 +48,7 @@ const SIZES = {
   'eye-on': 16,
   'eye-off': 16,
   close: 14,
-  sparkle: 12,
+  sparkle: 16,
 } as const
 
 export type IconName = keyof typeof SIZES
@@ -56,11 +56,23 @@ export type IconName = keyof typeof SIZES
 interface IconProps {
   name: IconName
   className?: string
+  /** Paint the glyph in the surrounding text color instead of the colors baked into the file. */
+  tint?: boolean
 }
 
-export function Icon({ name, className }: IconProps) {
+export function Icon({ name, className, tint }: IconProps) {
   const { theme } = useTheme()
   const src = icons[`../assets/icons/${theme}/${name}.svg`] ?? icons[`../assets/icons/light/${name}.svg`]
   const size = SIZES[name]
+  if (tint) {
+    const mask = `url("${src}") center / contain no-repeat`
+    return (
+      <span
+        aria-hidden="true"
+        className={className}
+        style={{ display: 'inline-block', flex: 'none', width: size, height: size, background: 'currentColor', mask, WebkitMask: mask }}
+      />
+    )
+  }
   return <img src={src} width={size} height={size} alt="" aria-hidden="true" draggable={false} className={className} />
 }

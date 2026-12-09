@@ -1,10 +1,6 @@
 <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Paper plane logo" clip-path="url(#clip0_0_11)">
-<path id="sendoff paper plane" d="M8.2494 9.7506L1.494 6.7482L16.506 1.494L11.2518 16.506L8.2494 9.7506ZM16.506 1.494L8.2494 9.7506" stroke-linecap="round" stroke="#123D31"/>
+<g id="Paper plane logo" stroke="#123D31" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3">
+<path id="sendoff paper plane" d="M16.6 1.4L4.6 6.2L8.4 8.4L10.6 13.6L16.6 1.4ZM8.4 8.4L16.6 1.4"/>
+<path id="sendoff trail" d="M8.4 14.2C6.8 14.6 5.8 15.8 4.4 15.5C3 15.2 3.2 13.2 4.6 13.2C6 13.2 5.8 15.6 3.8 16.4C3 16.7 2.2 16.5 1.4 16.9"/>
 </g>
-<defs>
-<clipPath id="clip0_0_11">
-<rect width="18" height="18" fill="white"/>
-</clipPath>
-</defs>
 </svg>

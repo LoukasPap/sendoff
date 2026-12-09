@@ -35,6 +35,8 @@ export interface ApplicationRowProps {
   onSelectAction: (action: RowMenuAction) => void
   /** Set when the status changed away from the status tab: the row greys out under a note. */
   movedTo?: Status
+  /** Every other row gets a tint. Counted by the table, so it holds when a history opens below a row. */
+  striped?: boolean
 }
 
 /** One application: its editable cells, the status cell that opens the history, and its menu. */
@@ -58,10 +60,11 @@ export function ApplicationRow({
   onCloseMenu,
   onSelectAction,
   movedTo,
+  striped,
 }: ApplicationRowProps) {
   return (
     <tr
-      className={`${styles.row} ${busy ? styles.busy : ''} ${movedTo ? movedStyles.moved : ''}`}
+      className={`${styles.row} ${striped ? styles.striped : ''} ${historyOpen || editingField ? styles.active : ''} ${busy ? styles.busy : ''} ${movedTo ? movedStyles.moved : ''}`}
       aria-busy={busy || undefined}
       inert={movedTo !== undefined}
     >
