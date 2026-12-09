@@ -4,15 +4,20 @@ module "sendoff" {
   hosted_ui_domain_prefix = "sendoff-118697848619"
   google_client_id        = var.google_client_id
   google_client_secret    = var.google_client_secret
-  # The deployed frontend URL gets added here in step 9.
-  callback_urls = [
-    "http://localhost:5173/auth/callback",
-    "https://${aws_cloudfront_distribution.frontend.domain_name}/auth/callback",
-  ]
-  logout_urls = [
-    "http://localhost:5173/",
-    "https://${aws_cloudfront_distribution.frontend.domain_name}/",
-  ]
+  callback_urls = concat(
+    [
+      "http://localhost:5173/auth/callback",
+      "https://${aws_cloudfront_distribution.frontend.domain_name}/auth/callback",
+    ],
+    [for host in local.site_hosts : "https://${host}/auth/callback"],
+  )
+  logout_urls = concat(
+    [
+      "http://localhost:5173/",
+      "https://${aws_cloudfront_distribution.frontend.domain_name}/",
+    ],
+    [for host in local.site_hosts : "https://${host}/"],
+  )
 }
 
 output "queue_url" {
