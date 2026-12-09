@@ -1,6 +1,6 @@
 # sendoff-ai
 
-Sendoff's AI service: Python, FastAPI, and later LangChain/LangGraph. It serves every `/ai/*` route. API Gateway sends those requests to this service's Lambda and everything else to the Node API. It only reads the applications table: changes go through events that the Node backend applies.
+Sendoff's AI service: Python, FastAPI, and LangChain for the LLM calls. It serves every `/ai/*` route. API Gateway sends those requests to this service's Lambda and everything else to the Node API. It doesn't touch the applications table: it only suggests values, and the frontend saves them through the Node API.
 
 ## Run it locally
 
@@ -43,6 +43,19 @@ Each call writes one JSON line to stdout (CloudWatch on AWS): the site, which re
 uv run python -m sendoff_ai.autofill_check LINK [LINK ...]
 uv run python -m sendoff_ai.autofill_check --text job.txt [--url LINK]
 ```
+
+### Limits
+
+- **Time:** one autofill has 26 s in all (`AUTOFILL_SECONDS` in `autofill/suggest.py`), under the Lambda's 29 s. The LLM gets at most 8 s of it, and isn't asked at all with less than 4 s left.
+- **LLM capacity:** Groq's free plan allows about 8k tokens a minute, so roughly 3 LLM reads a minute for the whole app; above that, answers come back with `busy: true`. Links read without the LLM don't count. Before users get AI features, move to a provider with room: Bedrock if AWS raises its quota for the model, otherwise Groq's paid plan.
+
+## On AWS
+
+- **Address:** `https://api.sendoff.online/ai/…`, on the same HTTP API as the Node routes (`terraform/aws/ai.tf`). The gateway checks the Cognito token on every `/ai/*` route except `GET /ai/health` and the CORS preflights, and the service checks it again (`auth.py`).
+- **Lambda:** `sendoff-ai-api`, an arm64 container image, 512 MB, 29 s timeout. Mangum hands it the gateway's events (`lambda_api.py`).
+- **Image:** CI builds it on every pull request and pushes it to the `sendoff-ai` ECR repository, tagged with the commit, only on a merge to `main`. Tags are immutable. Terraform points the Lambda at the image's digest, so each deploy runs exactly the image CI built.
+- **Groq key:** an SSM SecureString parameter. The Lambda gets only its name (`LLM_API_KEY_PARAMETER`) and reads it at startup (`config.py`). CI fills it from the `GROQ_API_KEY` secret.
+- **Logs:** CloudWatch, one JSON line per autofill (see above), readable in Logs Insights.
 
 ## Commands
 
