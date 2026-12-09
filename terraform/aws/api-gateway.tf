@@ -40,5 +40,18 @@ resource "aws_lambda_permission" "api_gateway" {
 }
 
 output "api_url" {
-  value = aws_apigatewayv2_api.api.api_endpoint
+  description = "The API's address on the site's domain; the frontend is built with it."
+  value       = "https://${local.api_host}"
+
+  # Only hand it out once the mapping and DNS record exist.
+  depends_on = [
+    aws_apigatewayv2_api_mapping.api,
+    aws_route53_record.api_a,
+    aws_route53_record.api_aaaa,
+  ]
+}
+
+output "api_execute_url" {
+  description = "AWS's own address for the API; still works next to the custom domain."
+  value       = aws_apigatewayv2_api.api.api_endpoint
 }
