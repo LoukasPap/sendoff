@@ -2,9 +2,12 @@ import { useId, useRef, useState } from 'react'
 import { isSignedIn } from '../../api/session'
 import { STALE_DAYS_MAX, STALE_DAYS_MIN, isStaleDays, type BoardSettings } from '../../domain/boardSettings'
 import { FIELD_LABELS, HIDEABLE_FIELDS } from '../../domain/types'
+import { useSalaryPeriod } from '../../state/salaryPeriod'
+import { useViewport } from '../../state/viewport'
 import { Icon } from '../../ui/Icon'
 import { Modal } from '../../ui/Modal'
 import styles from './BoardSettingsDialog.module.css'
+import { SalaryPeriodSwitch } from './SalaryPeriodSwitch'
 
 interface BoardSettingsDialogProps {
   settings: BoardSettings
@@ -14,12 +17,16 @@ interface BoardSettingsDialogProps {
 }
 
 /**
- * Which optional columns show, and after how many quiet days an application gets a warning.
+ * Which optional columns show, and after how many quiet days an application gets a warning. On
+ * mobile, where the toolbar has no room, also whether salaries show per year or month.
  * Changes apply when saved with Done; Close drops them.
  */
 export function BoardSettingsDialog({ settings, onSave, onClose }: BoardSettingsDialogProps) {
   const daysId = useId()
   const daysHintId = useId()
+  const mobile = useViewport() === 'mobile'
+  const { period, setPeriod } = useSalaryPeriod()
+  const [chosenPeriod, setChosenPeriod] = useState(period)
   const [hidden, setHidden] = useState(settings.hidden)
   // What is typed, which may be briefly invalid (an empty field).
   const [days, setDays] = useState(String(settings.staleDays))
@@ -36,6 +43,7 @@ export function BoardSettingsDialog({ settings, onSave, onClose }: BoardSettings
     }
     const next: BoardSettings = { hidden, staleDays: Number(days) }
     if (next.staleDays === settings.staleDays && sameFields(next.hidden, settings.hidden)) {
+      setPeriod(chosenPeriod)
       onClose()
       return
     }
@@ -44,6 +52,7 @@ export function BoardSettingsDialog({ settings, onSave, onClose }: BoardSettings
     setFailed(false)
     try {
       await onSave(next, attempt.current)
+      setPeriod(chosenPeriod)
       onClose()
     } catch {
       setSaving(false)
@@ -122,6 +131,16 @@ export function BoardSettingsDialog({ settings, onSave, onClose }: BoardSettings
               : `Enter a whole number from ${STALE_DAYS_MIN} to ${STALE_DAYS_MAX}.`}
           </p>
         </div>
+
+        {mobile && (
+          <div className={styles.group}>
+            <span className={styles.legend}>Salaries in EUR per</span>
+            <div>
+              <SalaryPeriodSwitch value={chosenPeriod} onChange={setChosenPeriod} />
+            </div>
+            <p className={styles.hint}>Remembered in this browser. You always enter salaries per year.</p>
+          </div>
+        )}
 
         {failed && (
           <p className={`${styles.hint} ${styles.error}`} role="alert">

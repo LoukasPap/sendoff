@@ -1,0 +1,30 @@
+.switch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.option {
+  min-width: 56px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.option:hover {
+  background: var(--hover);
+}
+
+.option[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--primary-contrast);
+}

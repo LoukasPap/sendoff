@@ -10,6 +10,7 @@ import { NotesEditor } from './NotesEditor'
 import { SalaryRangeEditor } from './SalaryRangeEditor'
 import { SaveFeedback } from './SaveFeedback'
 import { Icon } from '../../ui/Icon'
+import { useSalaryPeriod } from '../../state/salaryPeriod'
 
 export type CommitVia = EditorExit | 'select' | 'save'
 
@@ -52,12 +53,13 @@ export function EditableCell({
 }: EditableCellProps) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
   const label = FIELD_LABELS[field]
+  const { period } = useSalaryPeriod()
   const saving = pending?.phase === 'saving'
   const failed = pending?.phase === 'error'
   const current: FieldValue = pending ? pending.value : fieldValue(app, field)
   // A pending salary holds both ends; any other field holds the one value.
   const shown = pending ? ({ ...app, ...(field === 'salary' ? (pending.value as SalaryRange) : { [field]: pending.value }) } as Application) : app
-  const text = displayValue(shown, field)
+  const text = displayValue(shown, field, period)
   const target = describe(app)
   const cellAttr = { 'data-cell': cellKey(app.id, field) }
 

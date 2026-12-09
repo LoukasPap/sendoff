@@ -105,7 +105,7 @@
 .convention {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -142,7 +142,7 @@
   font-weight: 600;
 }
 
-/* Tablet (768px design): search on its own row, tabs and the salary convention below it. */
+/* Tablet (768px design): search on its own row, tabs and the salary switch below it. */
 @media (max-width: 1099px) {
   .toolbar {
     display: grid;
@@ -170,7 +170,7 @@
   }
 }
 
-/* Mobile (390px design): the tabs scroll sideways if they don't fit; no convention line.
+/* Mobile (390px design): the tabs scroll sideways if they don't fit; no salary switch (it is in Board settings).
    The settings button sits next to the search. */
 @media (max-width: 639px) {
   .toolbar {
