@@ -19,7 +19,7 @@ Sendoff's web app: React 19, TypeScript and Vite. A spreadsheet-like table of th
 ```mermaid
 flowchart LR
     ui["the app"] --> api["api/index.ts"]
-    api -->|"?scenario= in the URL"| mock["mockApi: in memory, with demo data"]
+    api -->|"?scenario= in the URL, dev server only"| mock["mockApi: in memory, with demo data"]
     api -->|"signed in"| http["httpApi: the backend"]
     api -->|"guest"| local["localApi: localStorage"]
 ```
@@ -27,7 +27,7 @@ flowchart LR
 - **Guest**: applications and board settings live in this browser. On sign-in a dialog offers to move them to the account (`api/importGuest.ts`), and the browser copy is removed only after every batch is saved.
 - **Signed in**: the backend, with a Cognito access token. Sign-in is Cognito's hosted page, authorization code flow with PKCE, so there is no client secret (`api/auth.ts`).
 - **Fill from link** is for signed-in users. It calls `POST /ai/autofill` on the AI service ([`ai/`](../ai/README.md)), and the unsaved rows it makes are kept in this browser until they are reviewed or discarded.
-- **Demo**: any `?scenario=` in the URL uses the in-memory mock, for states that are hard to reach otherwise. See [Demo scenarios](#demo-scenarios).
+- **Demo**: on the dev server, any `?scenario=` in the URL uses the in-memory mock, for states that are hard to reach otherwise. Production builds ignore it. See [Demo scenarios](#demo-scenarios).
 
 Salaries are in euros, typed and saved per year. A **Year / Month** switch only changes how they are shown (a twelfth of the yearly figure), and the choice is kept in the browser.
 
@@ -66,7 +66,7 @@ Vite reads `.env.local` and bakes the `VITE_` values into the build, so none of 
 
 ## Demo scenarios
 
-Add `?scenario=` to the URL. `?scenario=default` is the normal app on demo data. The others show states that are hard to reach:
+These work only with `npm run dev`; a production build, including the live site, ignores them. Add `?scenario=` to the URL. `?scenario=default` is the normal app on demo data. The others show states that are hard to reach:
 
 | Query | Effect |
 | --- | --- |

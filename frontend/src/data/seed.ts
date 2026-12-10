@@ -6,7 +6,7 @@ function history(appId: string, steps: [Status, string | null][]): StatusStep[] 
   return steps.map(([status, date], index) => ({ id: `${appId}-step-${index + 1}`, status, date }))
 }
 
-export const seedApplications: Application[] = [
+export const seedApplications = (): Application[] => [
   {
     id: 'app-1',
     role: 'Product Designer',

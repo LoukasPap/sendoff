@@ -101,7 +101,7 @@ npm install
 npm run dev
 ```
 
-Locally the API and the AI service run with `AUTH_MODE=dev`, which trusts an `x-dev-user-id` header instead of a real sign-in. The frontend uses them when `frontend/.env.local` sets `VITE_API_URL` and `VITE_DEV_USER_ID` (the dev user it counts as signed in as), and `VITE_AI_URL` to point Fill from link at the local AI service. Without a sign-in it is a guest, saved in the browser, and `?scenario=` in the URL uses an in-memory mock (see below). See [frontend/README.md](frontend/README.md).
+Locally the API and the AI service run with `AUTH_MODE=dev`, which trusts an `x-dev-user-id` header instead of a real sign-in. The frontend uses them when `frontend/.env.local` sets `VITE_API_URL` and `VITE_DEV_USER_ID` (the dev user it counts as signed in as), and `VITE_AI_URL` to point Fill from link at the local AI service. Without a sign-in it is a guest, saved in the browser, and on the dev server `?scenario=` in the URL uses an in-memory mock (see below). See [frontend/README.md](frontend/README.md).
 
 ### Useful commands
 
@@ -117,7 +117,7 @@ Locally the API and the AI service run with `AUTH_MODE=dev`, which trusts an `x-
 
 ### Mock API scenarios
 
-Add `?scenario=` to the frontend URL to see states that are hard to reach otherwise:
+On the dev server (`npm run dev`), add `?scenario=` to the URL to see states that are hard to reach otherwise. Production builds ignore it.
 
 | Query | Effect |
 | --- | --- |
