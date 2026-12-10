@@ -1,7 +1,7 @@
 // In-memory stand-in for the future backend. Everything is async and can fail, so the
 // UI exercises the same loading / saving / retry paths it will need against a real API.
 //
-// Scenarios are chosen with `?scenario=` in the URL:
+// Scenarios are chosen with `?scenario=` in the URL, in local development only (see useMock.ts):
 //   (none)       normal behaviour
 //   empty        start with zero applications (first-use state)
 //   loading      the initial load never finishes (loading state)
@@ -22,11 +22,11 @@ import { assignIds, historyProblem, withDerived } from '../domain/statusHistory'
 import type { Application, ApplicationDraft } from '../domain/types'
 import { checkedSalary } from './checkedSalary'
 import { ApiError, type Api } from './types'
+import { useMock } from './useMock'
 
 type Scenario = 'empty' | 'loading' | 'load-error' | 'save-error' | null
 
-const params = new URLSearchParams(window.location.search)
-const requested = params.get('scenario')
+const requested = useMock ? new URLSearchParams(window.location.search).get('scenario') : null
 const scenario: Scenario =
   requested === 'empty' || requested === 'loading' || requested === 'load-error' || requested === 'save-error'
     ? requested
@@ -37,7 +37,8 @@ const SAVE_DELAY = 600
 
 const clone = (app: Application): Application => ({ ...app, statusHistory: app.statusHistory.map((step) => ({ ...step })) })
 
-let database: Application[] = scenario === 'empty' ? [] : seedApplications.map(clone)
+// Empty outside the mock, so the demo records are left out of production builds.
+let database: Application[] = useMock && scenario !== 'empty' ? seedApplications().map(clone) : []
 let settings: BoardSettings = DEFAULT_BOARD_SETTINGS
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))

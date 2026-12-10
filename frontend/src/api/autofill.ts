@@ -1,5 +1,6 @@
 // Autofill is for signed-in users only, so it is not part of the `Api` interface that switches
-// between the backend and the local versions. `?scenario=` uses the fake in `./mockApi.ts`.
+// between the backend and the local versions. On the dev server, `?scenario=` uses the fake in
+// `./mockApi.ts`.
 
 import type { AutofillAnswer, AutofillInput, AutofillRow } from '../domain/autofill'
 import { authConfigured, currentUserId } from './auth'
@@ -7,10 +8,10 @@ import { authHeaders } from './httpApi'
 import { mockAutofill } from './mockApi'
 import { isSignedIn } from './session'
 import { ApiError } from './types'
+import { useMock } from './useMock'
 
 // Locally the AI service runs apart from the Node API; in production one address serves both.
 const baseUrl = ((import.meta.env.VITE_AI_URL || import.meta.env.VITE_API_URL || '') as string).replace(/\/$/, '')
-const useMock = new URLSearchParams(window.location.search).has('scenario')
 /** The server answers within about 26 s; past this the request is given up. */
 const TIMEOUT_MS = 35_000
 

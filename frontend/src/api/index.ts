@@ -3,13 +3,12 @@ import { localApi } from './localApi'
 import { mockApi } from './mockApi'
 import { isSignedIn } from './session'
 import type { Api } from './types'
+import { useMock } from './useMock'
 
-// `?scenario=...` always uses the in-memory mock, for the UI states that are hard to reach
-// otherwise (see mockApi.ts). Otherwise a signed-in user talks to the backend and a guest
-// uses this browser's localStorage. The choice is made on every call, so signing in takes
-// effect without reloading.
-const useMock = new URLSearchParams(window.location.search).has('scenario')
-
+// In local development `?scenario=...` uses the in-memory mock, for the UI states that are
+// hard to reach otherwise (see mockApi.ts). Otherwise a signed-in user talks to the backend
+// and a guest uses this browser's localStorage. The choice is made on every call, so signing
+// in takes effect without reloading.
 const current = (): Api => (useMock ? mockApi : isSignedIn() ? httpApi : localApi)
 
 export const api: Api = {
