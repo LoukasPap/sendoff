@@ -39,6 +39,23 @@ class Settings(BaseSettings):
     LLM_MAX_TOKENS: int = 1024
     LLM_TIMEOUT_SECONDS: float = 20
 
+    AWS_REGION: str = 'eu-central-1'
+    # Set to point boto3 at LocalStack. Leave unset on AWS.
+    AWS_ENDPOINT_URL: str | None = None
+
+    # Connecting Gmail, with the same Google client as sign-in. Without an id it is off and the rest still runs.
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: SecretStr | None = None
+    # On AWS: the SSM parameter holding the secret. Read when Gmail is first used, not at startup.
+    GOOGLE_CLIENT_SECRET_PARAMETER: str | None = None
+    # Where Google sends the browser back to. Must be listed, exactly, in the Google client's redirect URIs.
+    GMAIL_CALLBACK_URL: str = 'http://localhost:3002/ai/gmail/callback'
+    # The site, where the callback sends the browser on to.
+    APP_URL: str = 'http://localhost:5173'
+    INTEGRATIONS_TABLE_NAME: str = 'ai-integrations'
+    # The KMS key (or alias) that encrypts Gmail refresh tokens.
+    TOKENS_KEY_ID: str = 'alias/sendoff-ai-tokens'
+
     @field_validator('CORS_ORIGINS', mode='before')
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -62,6 +79,12 @@ class Settings(BaseSettings):
             raise ValueError('LLM_API_KEY is required when LLM_PROVIDER=groq')
         if self.LLM_PROVIDER == 'openai-compatible' and not (self.LLM_BASE_URL and self.LLM_MODEL):
             raise ValueError('LLM_BASE_URL and LLM_MODEL are required when LLM_PROVIDER=openai-compatible')
+        return self
+
+    @model_validator(mode='after')
+    def _check_google(self) -> Self:
+        if self.GOOGLE_CLIENT_ID and not (self.GOOGLE_CLIENT_SECRET or self.GOOGLE_CLIENT_SECRET_PARAMETER):
+            raise ValueError('GOOGLE_CLIENT_SECRET is required when GOOGLE_CLIENT_ID is set')
         return self
 
 

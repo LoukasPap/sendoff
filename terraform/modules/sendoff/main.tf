@@ -49,6 +49,34 @@ resource "aws_dynamodb_table" "user_settings" {
   }
 }
 
+# The AI service's own table: one item per connected Gmail account (`gmail#<userId>`), and one per connection
+# being made (`state#<nonce>`), which expires on its own after a few minutes.
+resource "aws_dynamodb_table" "ai_integrations" {
+  name         = "ai-integrations"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "pk"
+
+  attribute {
+    name = "pk"
+    type = "S"
+  }
+
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+}
+
+# Encrypts the Gmail refresh tokens before they are stored, so reading the table isn't enough to use them.
+resource "aws_kms_key" "ai_tokens" {
+  description = "Gmail refresh tokens held by the AI service"
+}
+
+resource "aws_kms_alias" "ai_tokens" {
+  name          = "alias/sendoff-ai-tokens"
+  target_key_id = aws_kms_key.ai_tokens.key_id
+}
+
 # Business events. The publisher puts them here; rules decide who gets them.
 resource "aws_cloudwatch_event_bus" "main" {
   name = "sendoff"

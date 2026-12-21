@@ -47,14 +47,23 @@ uv run python -m sendoff_ai.autofill_check --text job.txt [--url LINK]
 ### Limits
 
 - **Time:** one autofill has 26 s in all (`AUTOFILL_SECONDS` in `autofill/suggest.py`), under the Lambda's 29 s. The LLM gets at most 8 s of it, and isn't asked at all with less than 4 s left.
-- **LLM capacity:** Groq's free plan allows about 8k tokens a minute, so roughly 3 LLM reads a minute for the whole app; above that, answers come back with `busy: true`. Links read without the LLM don't count. Before users get AI features, move to a provider with room: Bedrock if AWS raises its quota for the model, otherwise Groq's paid plan.
+- **LLM capacity:** Groq's free plan allows about 8k tokens a minute, so roughly 3 LLM reads a minute for the whole app; above that, answers come back with `busy: true`. Links read without the LLM don't count. Groq's paid Developer plan has far higher limits.
+
+## Gmail (in progress)
+
+Connecting Gmail lets Sendoff send follow-up emails from the user's own account. The service asks Google only for `gmail.send`, so it can send mail but never read it. It uses the same Google client as sign-in, but connecting is a separate consent: Cognito's sign-in doesn't give us tokens for Google's APIs.
+
+So far there are the `ai-integrations` table, the KMS key that encrypts each user's refresh token, the settings in `config.py`, and the open gateway route for Google's redirect back (`GET /ai/gmail/callback`). The routes to connect, check and disconnect come next. Without `GOOGLE_CLIENT_ID` the service runs with Gmail off. Locally, the table and the key come from LocalStack.
+
+While the Google app is in Testing, only its listed test users can connect, and each connection lasts 7 days. Once it's published but not yet verified by Google, users see an "unverified app" warning, and at most 100 can connect over the project's lifetime.
 
 ## On AWS
 
-- **Address:** `https://api.sendoff.online/ai/…`, on the same HTTP API as the Node routes (`terraform/aws/ai.tf`). The gateway checks the Cognito token on every `/ai/*` route except `GET /ai/health` and the CORS preflights, and the service checks it again (`auth.py`).
+- **Address:** `https://api.sendoff.online/ai/…`, on the same HTTP API as the Node routes (`terraform/aws/ai.tf`). The gateway checks the Cognito token on every `/ai/*` route except `GET /ai/health`, the CORS preflights and `GET /ai/gmail/callback`, and the service checks it again (`auth.py`).
 - **Lambda:** `sendoff-ai-api`, an arm64 container image, 512 MB, 29 s timeout. Mangum hands it the gateway's events (`lambda_api.py`).
 - **Image:** CI builds it on every pull request and pushes it to the `sendoff-ai` ECR repository, tagged with the commit, only on a merge to `main`. Tags are immutable. Terraform points the Lambda at the image's digest, so each deploy runs exactly the image CI built.
 - **Groq key:** an SSM SecureString parameter. The Lambda gets only its name (`LLM_API_KEY_PARAMETER`) and reads it at startup (`config.py`). CI fills it from the `GROQ_API_KEY` secret.
+- **Gmail connections:** the `ai-integrations` DynamoDB table, with each refresh token encrypted by a KMS key (about $1 a month). The Google client secret is another SSM SecureString. The Lambda's role can use only these; it has no access to the applications table.
 - **Logs:** CloudWatch, one JSON line per autofill (see above), readable in Logs Insights.
 
 ## Commands
