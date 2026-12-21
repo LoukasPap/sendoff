@@ -54,3 +54,19 @@ output "queue_arn" {
 output "dlq_name" {
   value = aws_sqs_queue.events_dlq.name
 }
+
+output "ai_integrations_table_name" {
+  value = aws_dynamodb_table.ai_integrations.name
+}
+
+output "ai_integrations_table_arn" {
+  value = aws_dynamodb_table.ai_integrations.arn
+}
+
+output "ai_tokens_key_arn" {
+  value = aws_kms_key.ai_tokens.arn
+}
+
+output "ai_tokens_key_alias" {
+  value = aws_kms_alias.ai_tokens.name
+}

@@ -11,6 +11,15 @@ resource "aws_ssm_parameter" "groq_api_key" {
   value_wo_version = var.groq_api_key_version
 }
 
+# The secret of the Google client that also does sign-in; connecting Gmail uses the same one. A plain `value`,
+# because Cognito's Google provider already keeps it in the state, and this way a new secret is sent by itself.
+resource "aws_ssm_parameter" "google_client_secret" {
+  name        = "/sendoff/google-client-secret"
+  description = "Google OAuth client secret for connecting Gmail"
+  type        = "SecureString"
+  value       = var.google_client_secret
+}
+
 # The image to run, pinned by digest so the function changes only when a different image is chosen.
 data "aws_ecr_image" "ai" {
   repository_name = aws_ecr_repository.ai.name
@@ -33,13 +42,23 @@ resource "aws_iam_role_policy_attachment" "ai_api_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# Only its own key for now. Table access is added with the features that need it, and it stays read-only:
-# the Node API is the only writer of the applications table.
+# Its own secrets, table and encryption key. It has no access to the applications table: the Node API is that
+# table's only writer, and a feature that needs to read it adds read access only.
 data "aws_iam_policy_document" "ai_api" {
   statement {
     # Decrypting with the account's default aws/ssm key needs no KMS permission when it goes through SSM.
     actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.groq_api_key.arn]
+    resources = [aws_ssm_parameter.groq_api_key.arn, aws_ssm_parameter.google_client_secret.arn]
+  }
+
+  statement {
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
+    resources = [module.sendoff.ai_integrations_table_arn]
+  }
+
+  statement {
+    actions   = ["kms:Encrypt", "kms:Decrypt"]
+    resources = [module.sendoff.ai_tokens_key_arn]
   }
 }
 
@@ -72,6 +91,13 @@ resource "aws_lambda_function" "ai_api" {
       CORS_ORIGINS          = join(",", local.cors_origins)
       LLM_PROVIDER          = "groq"
       LLM_API_KEY_PARAMETER = aws_ssm_parameter.groq_api_key.name
+
+      GOOGLE_CLIENT_ID               = var.google_client_id
+      GOOGLE_CLIENT_SECRET_PARAMETER = aws_ssm_parameter.google_client_secret.name
+      GMAIL_CALLBACK_URL             = "https://${local.api_host}/ai/gmail/callback"
+      APP_URL                        = "https://${local.domain}"
+      INTEGRATIONS_TABLE_NAME        = module.sendoff.ai_integrations_table_name
+      TOKENS_KEY_ID                  = module.sendoff.ai_tokens_key_alias
     }
   }
 
@@ -122,6 +148,14 @@ resource "aws_apigatewayv2_route" "ai_preflight" {
 resource "aws_apigatewayv2_route" "ai_health" {
   api_id    = aws_apigatewayv2_api.api.id
   route_key = "GET /ai/health"
+  target    = "integrations/${aws_apigatewayv2_integration.ai_api.id}"
+}
+
+# Google sends the browser here after the user allows Gmail access, and that request can't carry our token.
+# The service checks the single-use `state` it handed out instead.
+resource "aws_apigatewayv2_route" "ai_gmail_callback" {
+  api_id    = aws_apigatewayv2_api.api.id
+  route_key = "GET /ai/gmail/callback"
   target    = "integrations/${aws_apigatewayv2_integration.ai_api.id}"
 }
 

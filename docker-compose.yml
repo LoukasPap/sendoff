@@ -4,7 +4,7 @@ services:
     ports:
       - '4566:4566'
     environment:
-      - SERVICES=sqs,dynamodb,dynamodbstreams,events
+      - SERVICES=sqs,dynamodb,dynamodbstreams,events,kms
       - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN}
     healthcheck:
       test:
