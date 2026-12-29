@@ -1,10 +1,12 @@
 """Who is calling. Every route except the health check depends on `CurrentUser`.
 
 The user id is always the `sub` of a verified Cognito access token, the same id the Node API stores
-applications under. It never comes from the request body or URL.
+applications under. It never comes from the request body or URL. `SignedInUser` also has the user's Google
+account, which connecting Gmail must match.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any, Protocol
 
 import jwt
@@ -14,8 +16,19 @@ from jwt import PyJWKClient
 from sendoff_ai.config import Settings
 from sendoff_ai.errors import HttpError
 
-# Reads the request's credentials and returns the user id, or raises a 401.
-Authenticator = Callable[[Request], str]
+# Cognito names a user who signed in with Google `Google_<their Google account id>`.
+GOOGLE_PREFIX = 'Google_'
+
+
+@dataclass(frozen=True)
+class User:
+    id: str
+    # The Google account's permanent id (Google's `sub`). None for the dev user.
+    google_id: str | None = None
+
+
+# Reads the request's credentials and returns the user, or raises a 401.
+Authenticator = Callable[[Request], User]
 
 
 class SigningKeys(Protocol):
@@ -36,8 +49,8 @@ class CognitoVerifier:
         # (after Cognito rotates its keys) fetches them again.
         self.keys = keys or PyJWKClient(f'{self.issuer}/.well-known/jwks.json', cache_keys=True, timeout=5)
 
-    def verify(self, token: str) -> str:
-        """Returns the user id, or raises `jwt.InvalidTokenError` (a `PyJWKClientError` for an unknown key)."""
+    def verify(self, token: str) -> User:
+        """Returns the user, or raises `jwt.InvalidTokenError` (a `PyJWKClientError` for an unknown key)."""
         key = self.keys.get_signing_key_from_jwt(token).key
         claims = jwt.decode(
             token,
@@ -52,24 +65,30 @@ class CognitoVerifier:
             raise jwt.InvalidTokenError('Not an access token.')
         if claims['client_id'] != self.client_id:
             raise jwt.InvalidTokenError('Token is for another app client.')
-        return claims['sub']
+        username = claims.get('username')
+        google_id = (
+            username.removeprefix(GOOGLE_PREFIX)
+            if isinstance(username, str) and username.startswith(GOOGLE_PREFIX)
+            else None
+        )
+        return User(claims['sub'], google_id or None)
 
 
 def create_authenticator(settings: Settings, keys: SigningKeys | None = None) -> Authenticator:
     if settings.AUTH_MODE == 'dev':
 
-        def dev_user(request: Request) -> str:
+        def dev_user(request: Request) -> User:
             user_id = request.headers.get('x-dev-user-id')
             if not user_id:
                 raise HttpError(401, 'Missing x-dev-user-id header (AUTH_MODE=dev).')
-            return user_id
+            return User(user_id)
 
         return dev_user
 
     # The settings check makes sure both ids are set in this mode.
     verifier = CognitoVerifier(settings.COGNITO_USER_POOL_ID or '', settings.COGNITO_CLIENT_ID or '', keys)
 
-    def cognito_user(request: Request) -> str:
+    def cognito_user(request: Request) -> User:
         scheme, _, token = request.headers.get('authorization', '').partition(' ')
         if scheme.lower() != 'bearer' or not token:
             raise HttpError(401, 'Missing bearer token.')
@@ -84,10 +103,16 @@ def create_authenticator(settings: Settings, keys: SigningKeys | None = None) ->
     return cognito_user
 
 
-def _current_user(request: Request) -> str:
+def _signed_in_user(request: Request) -> User:
     authenticate: Authenticator = request.app.state.authenticate
     return authenticate(request)
 
 
+def _current_user(user: Annotated[User, Depends(_signed_in_user)]) -> str:
+    return user.id
+
+
 # A route parameter typed `CurrentUser` gets the signed-in user's id, or the request fails with 401.
 CurrentUser = Annotated[str, Depends(_current_user)]
+# The same, with the user's Google account. FastAPI checks the token once even when a route uses both.
+SignedInUser = Annotated[User, Depends(_signed_in_user)]

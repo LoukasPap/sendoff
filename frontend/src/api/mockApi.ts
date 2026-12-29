@@ -14,10 +14,13 @@
 //   broken   autofill itself fails
 //   expired  the session has ended
 //   anything else is filled in, partly by "AI"
+//
+// It also fakes Gmail: Connect goes straight back to this page as connected, without Google.
 
 import { seedApplications } from '../data/seed'
 import { DEFAULT_BOARD_SETTINGS, parseBoardSettings, type BoardSettings } from '../domain/boardSettings'
 import type { AutofillAnswer, AutofillInput } from '../domain/autofill'
+import type { GmailStatus } from '../domain/gmail'
 import { assignIds, historyProblem, withDerived } from '../domain/statusHistory'
 import type { Application, ApplicationDraft } from '../domain/types'
 import { checkedSalary } from './checkedSalary'
@@ -134,4 +137,28 @@ export const mockApi: Api = {
     settings = parseBoardSettings(next)
     return { ...settings, hidden: [...settings.hidden] }
   },
+}
+
+// Kept for the tab, because connecting reloads the page like the real one.
+const GMAIL_KEY = 'sendoff.demoGmail'
+const GMAIL_DELAY = 600
+
+export async function mockGmailStatus(): Promise<GmailStatus> {
+  await wait(GMAIL_DELAY)
+  const connected = sessionStorage.getItem(GMAIL_KEY) === 'connected'
+  return { connected, email: connected ? 'demo@gmail.com' : null, needsReconnect: false }
+}
+
+/** Where Google would send the browser: back to this page, connected. */
+export async function mockGmailConnect(): Promise<string> {
+  await wait(GMAIL_DELAY)
+  sessionStorage.setItem(GMAIL_KEY, 'connected')
+  const url = new URL(window.location.href)
+  url.searchParams.set('gmail', 'connected')
+  return url.toString()
+}
+
+export async function mockGmailDisconnect(): Promise<void> {
+  await wait(GMAIL_DELAY)
+  sessionStorage.removeItem(GMAIL_KEY)
 }

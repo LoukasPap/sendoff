@@ -27,6 +27,7 @@ flowchart LR
 - **Guest**: applications and board settings live in this browser. On sign-in a dialog offers to move them to the account (`api/importGuest.ts`), and the browser copy is removed only after every batch is saved.
 - **Signed in**: the backend, with a Cognito access token. Sign-in is Cognito's hosted page, authorization code flow with PKCE, so there is no client secret (`api/auth.ts`).
 - **Fill from link** is for signed-in users. It calls `POST /ai/autofill` on the AI service ([`ai/`](../ai/README.md)), and the unsaved rows it makes are kept in this browser until they are reviewed or discarded.
+- **Gmail** is for signed-in users too, in Board settings (`api/gmail.ts`), and only for the Google account they signed in with. Connect gets Google's consent page from the AI service and goes there; Google sends the browser back to `/?gmail=connected` (or `cancelled`, `missing-permission`, `wrong-account`, `error`), and the app takes that out of the address and reopens Board settings to say how it went.
 - **Demo**: on the dev server, any `?scenario=` in the URL uses the in-memory mock, for states that are hard to reach otherwise. Production builds ignore it. See [Demo scenarios](#demo-scenarios).
 
 Salaries are in euros, typed and saved per year. A **Year / Month** switch only changes how they are shown (a twelfth of the yearly figure), and the choice is kept in the browser.
@@ -75,7 +76,7 @@ These work only with `npm run dev`; a production build, including the live site,
 | `?scenario=load-error` | The first load fails; Retry succeeds |
 | `?scenario=save-error` | The first save, archive or delete of each record fails; Retry succeeds |
 
-Every scenario also fakes Fill from link, without sign-in and without the AI service. Each request takes four seconds, and a word in the pasted link or description picks the outcome:
+Every scenario also fakes Gmail: Connect comes straight back as connected, as `demo@gmail.com`, without Google. And every scenario fakes Fill from link, without sign-in and without the AI service. Each request takes four seconds, and a word in the pasted link or description picks the outcome:
 
 | Word | Effect |
 | --- | --- |
