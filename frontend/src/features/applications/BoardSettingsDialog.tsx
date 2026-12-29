@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { authConfigured, currentUser, signIn, signOut } from '../../api/auth'
+import { gmailAvailable } from '../../api/gmail'
 import { isSignedIn } from '../../api/session'
 import { STALE_DAYS_MAX, STALE_DAYS_MIN, isStaleDays, type BoardSettings } from '../../domain/boardSettings'
 import { FIELD_LABELS, HIDEABLE_FIELDS } from '../../domain/types'
@@ -10,6 +11,7 @@ import { Icon } from '../../ui/Icon'
 import { Modal } from '../../ui/Modal'
 import { SegmentedControl } from '../../ui/SegmentedControl'
 import styles from './BoardSettingsDialog.module.css'
+import { GmailSection } from './GmailSection'
 import { SalaryPeriodSwitch } from './SalaryPeriodSwitch'
 
 interface BoardSettingsDialogProps {
@@ -33,7 +35,7 @@ const DARK_STYLES: { value: DarkStyle; label: string }[] = [
  * Which optional columns show, and after how many quiet days an application gets a warning. On
  * mobile, where the toolbar has no room, also whether salaries show per year or month. Also which
  * mode (light or dark) and which style the dark theme uses, gray or green. On mobile it also holds
- * the account, which has no room in the header there.
+ * the account, which has no room in the header there. Signed in, it also connects Gmail.
  * Changes apply when saved with Done; Close drops them.
  */
 export function BoardSettingsDialog({ settings, onSave, onClose }: BoardSettingsDialogProps) {
@@ -131,6 +133,8 @@ export function BoardSettingsDialog({ settings, onSave, onClose }: BoardSettings
             </div>
           </section>
         )}
+
+        {gmailAvailable() && <GmailSection />}
 
         <fieldset className={styles.group}>
           <legend className={styles.legend}>Columns</legend>

@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
+import { gmailAvailable, gmailReturn } from '../../api/gmail'
 import { tabId } from '../../lib/ids'
 import { STATUS_FILTERS, type StatusFilter } from '../../domain/types'
 import type { BoardSettings } from '../../domain/boardSettings'
@@ -22,7 +23,8 @@ interface ToolbarProps {
 }
 
 export function Toolbar({ query, onQueryChange, status, onStatusChange, counts, saving, panelId, board, onBoardSave }: ToolbarProps) {
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  // Open at once when Google's page has just sent the browser back, to show how connecting Gmail ended.
+  const [settingsOpen, setSettingsOpen] = useState(() => gmailReturn() !== null && gmailAvailable())
   const { period, setPeriod } = useSalaryPeriod()
   const searchRef = useRef<HTMLInputElement>(null)
 

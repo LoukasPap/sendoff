@@ -13,7 +13,7 @@ uv sync
 uv run uvicorn sendoff_ai.app:app --reload --port 3002
 ```
 
-Locally `AUTH_MODE=dev` trusts an `x-dev-user-id` header instead of a real sign-in, like the Node API. Every route except `/ai/health` needs it. Then try `http://localhost:3002/ai/health`. The interactive docs are at `/ai/docs` (not served in production).
+Locally `AUTH_MODE=dev` trusts an `x-dev-user-id` header instead of a real sign-in, like the Node API. Every route except `/ai/health` and the Gmail callback needs it. Then try `http://localhost:3002/ai/health`. The interactive docs are at `/ai/docs` (not served in production).
 
 ## The LLM
 
@@ -53,7 +53,20 @@ uv run python -m sendoff_ai.autofill_check --text job.txt [--url LINK]
 
 Connecting Gmail lets Sendoff send follow-up emails from the user's own account. The service asks Google only for `gmail.send`, so it can send mail but never read it. It uses the same Google client as sign-in, but connecting is a separate consent: Cognito's sign-in doesn't give us tokens for Google's APIs.
 
-So far there are the `ai-integrations` table, the KMS key that encrypts each user's refresh token, the settings in `config.py`, and the open gateway route for Google's redirect back (`GET /ai/gmail/callback`). The routes to connect, check and disconnect come next. Without `GOOGLE_CLIENT_ID` the service runs with Gmail off. Locally, the table and the key come from LocalStack.
+| Route | Sign-in | What it does |
+| --- | --- | --- |
+| `POST /ai/gmail/connect` | yes | Returns `{url}`, Google's consent page. A page navigation can't carry our token, so the frontend asks for the link first. |
+| `GET /ai/gmail/callback` | no | Where Google sends the browser back. Saves the connection, then redirects to the site with `?gmail=connected`, `cancelled`, `missing-permission` (the user unticked sending), `wrong-account` or `error`. |
+| `GET /ai/gmail` | yes | `{connected, email, needsReconnect}`. `needsReconnect` means Google no longer accepts the token. |
+| `DELETE /ai/gmail` | yes | Revokes the token at Google and deletes it. The row is deleted even if Google doesn't answer. |
+
+The callback can't carry a sign-in token, so connect first saves a row under a random `state`, holding the user's id and the PKCE verifier. Google sends the `state` back, and the callback takes the row and deletes it in one call: each `state` works once, and only for 10 minutes. The callback only ever redirects to `APP_URL`, never to an address from the request.
+
+The Gmail account is always the Google account the user signed in with. Cognito names a Google user `Google_<their Google account id>`, so connect reads that id from the sign-in token, passes it to Google as `login_hint` so the consent page opens on that account, and saves it in the `state` row. Google still offers "Use another account", so the callback compares the account Google answers for with the saved id: another account's token is revoked, nothing is saved, and the site gets `wrong-account`. The local dev user has no Google account, so locally there is no hint and no check.
+
+Each connection is a `gmail#<userId>` row in `ai-integrations`: the Gmail address, when it was connected, and the refresh token encrypted with the KMS key, bound to the user's id so it decrypts only for that user. The Google client secret is read from SSM the first time it's needed, not at startup. Without `GOOGLE_CLIENT_ID` Gmail is off: connect and disconnect answer 503, and status says not connected. Locally, the table and the key come from LocalStack.
+
+Each Gmail action writes one JSON line (`"event": "gmail"`) with its outcome. Tokens, codes, `state`, email addresses and user ids are never logged, and uvicorn's local request log leaves out query strings, where the callback gets Google's code. The tests use a fake Google and `moto` for DynamoDB and KMS.
 
 While the Google app is in Testing, only its listed test users can connect, and each connection lasts 7 days. Once it's published but not yet verified by Google, users see an "unverified app" warning, and at most 100 can connect over the project's lifetime.
 
@@ -84,6 +97,8 @@ sendoff_ai/
   autofill_api.py POST /ai/autofill and its log line
   autofill/       reading a job: site APIs, JobPosting data, site markup, the LLM step
   autofill_check.py  command-line autofill on links or text
+  gmail.py        connecting Gmail: Google's consent flow and the encrypted refresh tokens
+  gmail_api.py    the /ai/gmail routes and their log line
   fetch.py        fetching job pages safely (public addresses only, size and time limits)
   auth.py         who is calling: Cognito access tokens, or x-dev-user-id with AUTH_MODE=dev
   errors.py       JSON errors in the Node API's shape

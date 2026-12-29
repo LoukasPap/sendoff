@@ -1,8 +1,10 @@
-"""Fakes shared by the tests: an LLM that answers without calling a provider."""
+"""Fakes shared by the tests: an LLM that answers without calling a provider, and the log line a route writes."""
 
+import json
 from typing import Any
 
 import httpx
+import pytest
 from langchain_core.messages import AIMessage
 
 from sendoff_ai.autofill.ai import Extracted
@@ -57,3 +59,10 @@ class FakeModel:
 
 
 REQUEST = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+
+
+def log_line(capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
+    """The one JSON line a request wrote to stdout."""
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert len(lines) == 1
+    return json.loads(lines[0])

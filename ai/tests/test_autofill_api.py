@@ -13,7 +13,7 @@ from sendoff_ai.autofill.jobposting import JobDetails, Salary
 from sendoff_ai.autofill_api import BUSY, MAX_TEXT, MAX_URL, NO_JOB_IN_TEXT
 from sendoff_ai.config import Settings
 from sendoff_ai.fetch import UNREADABLE, FetchError, Page
-from tests.fakes import REQUEST, FakeModel, answer
+from tests.fakes import REQUEST, FakeModel, answer, log_line
 
 SIGNED_IN = {'x-dev-user-id': 'user-1'}
 JOB = JobDetails(
@@ -48,12 +48,6 @@ def client(read: Callable[[str], Structured], model: FakeModel) -> TestClient:
 
 def post(app: TestClient, body: dict[str, Any], headers: dict[str, str] = SIGNED_IN) -> httpx.Response:
     return app.post('/ai/autofill', json=body, headers=headers)
-
-
-def log_line(capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
-    lines = capsys.readouterr().out.strip().splitlines()
-    assert len(lines) == 1
-    return json.loads(lines[0])
 
 
 # From a link

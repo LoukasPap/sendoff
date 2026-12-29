@@ -4,14 +4,12 @@
 
 import type { AutofillAnswer, AutofillInput, AutofillRow } from '../domain/autofill'
 import { authConfigured, currentUserId } from './auth'
-import { authHeaders } from './httpApi'
+import { aiUrl, authHeaders } from './httpApi'
 import { mockAutofill } from './mockApi'
 import { isSignedIn } from './session'
 import { ApiError } from './types'
 import { useMock } from './useMock'
 
-// Locally the AI service runs apart from the Node API; in production one address serves both.
-const baseUrl = ((import.meta.env.VITE_AI_URL || import.meta.env.VITE_API_URL || '') as string).replace(/\/$/, '')
 /** The server answers within about 26 s; past this the request is given up. */
 const TIMEOUT_MS = 35_000
 
@@ -26,7 +24,7 @@ export async function requestAutofill(input: AutofillInput): Promise<AutofillAns
   let response: Response
   let answer: unknown
   try {
-    response = await fetch(`${baseUrl}/ai/autofill`, {
+    response = await fetch(`${aiUrl}/ai/autofill`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify(input),

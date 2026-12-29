@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from sendoff_ai.app import create_app
-from sendoff_ai.auth import CognitoVerifier, CurrentUser, create_authenticator
+from sendoff_ai.auth import CognitoVerifier, CurrentUser, SignedInUser, create_authenticator
 from sendoff_ai.config import Settings
 
 POOL_ID = 'eu-central-1_TestPool1'
@@ -53,6 +53,10 @@ def client(mode: str = 'cognito') -> TestClient:
     def me(user_id: CurrentUser) -> dict[str, str]:
         return {'userId': user_id}
 
+    @app.get('/ai/google')
+    def google(user: SignedInUser) -> dict[str, str | None]:
+        return {'userId': user.id, 'googleId': user.google_id}
+
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -67,6 +71,27 @@ def test_a_valid_access_token_gives_its_user() -> None:
 
     assert response.status_code == 200
     assert response.json() == {'userId': 'user-123'}
+
+
+@pytest.mark.parametrize(
+    ('username', 'google_id'),
+    [
+        ('Google_104567890123456789012', '104567890123456789012'),
+        ('someone@example.com', None),
+        ('Google_', None),
+        (None, None),
+    ],
+)
+def test_the_google_account_comes_from_cognitos_username(username: str | None, google_id: str | None) -> None:
+    response = client().get('/ai/google', headers={'authorization': f'Bearer {token(username=username)}'})
+
+    assert response.json() == {'userId': 'user-123', 'googleId': google_id}
+
+
+def test_dev_users_have_no_google_account() -> None:
+    response = client(mode='dev').get('/ai/google', headers={'x-dev-user-id': 'dev-user'})
+
+    assert response.json() == {'userId': 'dev-user', 'googleId': None}
 
 
 @pytest.mark.parametrize(

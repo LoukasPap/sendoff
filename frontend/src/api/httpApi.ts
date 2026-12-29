@@ -7,6 +7,8 @@ import { getAccessToken } from './auth'
 import { ApiError, type Api } from './types'
 
 const baseUrl = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '')
+/** The AI service. Locally it runs apart from the Node API; in production one address serves both. */
+export const aiUrl = ((import.meta.env.VITE_AI_URL || import.meta.env.VITE_API_URL || '') as string).replace(/\/$/, '')
 // Dev-only: the backend's AUTH_MODE=dev trusts this header. Used only when nobody is signed in.
 const devUserId = import.meta.env.VITE_DEV_USER_ID as string | undefined
 
