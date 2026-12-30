@@ -2,7 +2,7 @@ import { GetCommand, PutCommand, type DynamoDBDocumentClient } from '@aws-sdk/li
 import { z } from 'zod'
 
 /** Columns a user can hide on the board. Mirrors the frontend's HIDEABLE_FIELDS. */
-export const HIDEABLE_FIELDS = ['foundAt', 'notes', 'dateApplied'] as const
+export const HIDEABLE_FIELDS = ['foundAt', 'recruiter', 'notes', 'dateApplied'] as const
 
 /** How a user's board looks. Body of `PUT /settings`, and what both settings endpoints return. */
 export const boardSettingsSchema = z.object({

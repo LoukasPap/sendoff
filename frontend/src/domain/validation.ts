@@ -1,4 +1,4 @@
-import { FIELDS, STATUSES, type ApplicationDraft, type FieldKey, type FieldValue, type SalaryRange, type Status } from './types'
+import { FIELDS, STATUSES, type ApplicationDraft, type FieldKey, type FieldValue, type RecruiterContact, type SalaryRange, type Status } from './types'
 import { isValidISODate } from '../lib/dates'
 import { salaryProblem } from './salary'
 import { historyProblem, newStep } from './statusHistory'
@@ -34,8 +34,27 @@ export function validateSalaryRange(min: string, max: string): SalaryValidation 
   return { ok: true, value: range }
 }
 
-/** Validates one raw editor value and returns the normalised value to persist. The salary has its own rules, see `validateSalaryRange`. */
-export function validateField(field: Exclude<FieldKey, 'salary'>, raw: string | number | null): ValidationResult {
+// The server's limits and its (zod's) email pattern.
+const MAX_NAME_LENGTH = 200
+const MAX_EMAIL_LENGTH = 254
+const EMAIL = /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/
+
+export type RecruiterValidation =
+  | { ok: true; value: RecruiterContact }
+  | { ok: false; errors: Partial<Record<keyof RecruiterContact, string>> }
+
+/** Validates the recruiter's name and email with the server's rules; both are optional. */
+export function validateRecruiter(name: string, email: string): RecruiterValidation {
+  const value = { recruiterName: name.trim(), recruiterEmail: email.trim() }
+  const errors: Partial<Record<keyof RecruiterContact, string>> = {}
+  if (value.recruiterName.length > MAX_NAME_LENGTH) errors.recruiterName = `Use ${MAX_NAME_LENGTH} characters or fewer.`
+  const address = value.recruiterEmail
+  if (address !== '' && (address.length > MAX_EMAIL_LENGTH || !EMAIL.test(address))) errors.recruiterEmail = 'Enter a valid email address.'
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value }
+}
+
+/** Validates one raw editor value and returns the normalised value to persist. The salary and the recruiter have their own rules, see above. */
+export function validateField(field: Exclude<FieldKey, 'salary' | 'recruiter'>, raw: string | number | null): ValidationResult {
   const text = raw === null ? '' : String(raw)
   switch (field) {
     case 'role':
@@ -70,12 +89,14 @@ export interface DraftInput {
   salaryMax: string
   status: Status
   foundAt: string
+  recruiterName: string
+  recruiterEmail: string
   notes: string
   dateApplied: string
   url: string
 }
 
-/** A field of the add / edit form: every column, and the job link. */
+/** A field of the add / edit form: every column (the recruiter's two apart), and the job link. */
 export type DraftKey = keyof DraftInput
 
 export interface DraftValidation {
@@ -89,7 +110,7 @@ export function validateDraft(input: DraftInput): DraftValidation {
   const values: Partial<Record<FieldKey, FieldValue>> = {}
 
   for (const field of FIELDS) {
-    if (field === 'salary') continue
+    if (field === 'salary' || field === 'recruiter') continue
     const result = validateField(field, input[field])
     if (result.ok) values[field] = result.value
     else errors[field] = result.message
@@ -99,11 +120,14 @@ export function validateDraft(input: DraftInput): DraftValidation {
   if (salary.ok) values.salary = salary.value
   else Object.assign(errors, salary.errors)
 
+  const recruiter = validateRecruiter(input.recruiterName, input.recruiterEmail)
+  if (!recruiter.ok) Object.assign(errors, recruiter.errors)
+
   const link = validateLink(input.url)
   if (!link.ok) errors.url = link.message
 
   // The maximum sits right after the salary on screen, so it is checked in that order.
-  const order: DraftKey[] = ['role', 'company', 'salary', 'salaryMax', 'status', 'foundAt', 'notes', 'dateApplied', 'url']
+  const order: DraftKey[] = ['role', 'company', 'salary', 'salaryMax', 'status', 'foundAt', 'recruiterName', 'recruiterEmail', 'notes', 'dateApplied', 'url']
   const firstInvalid = order.find((field) => errors[field]) ?? null
   if (firstInvalid) return { draft: null, errors, firstInvalid }
 
@@ -121,6 +145,7 @@ export function validateDraft(input: DraftInput): DraftValidation {
       company: values.company as string,
       ...(values.salary as SalaryRange),
       foundAt: values.foundAt as string,
+      ...(recruiter.ok ? recruiter.value : {}),
       notes: values.notes as string,
       url: link.ok ? link.value : '',
       statusHistory,

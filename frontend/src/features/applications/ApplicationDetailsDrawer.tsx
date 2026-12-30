@@ -53,6 +53,8 @@ export function ApplicationDetailsDrawer({
   const details: [string, string][] = [
     [`Salary · EUR / ${period}`, formatSalary(app.salary, app.salaryMax, period)],
     ['Found at', app.foundAt || '—'],
+    // The name with the email under it, whichever there is.
+    ['Recruiter', [app.recruiterName, app.recruiterEmail].filter(Boolean).join('\n') || '—'],
   ]
 
   return (
@@ -152,7 +154,8 @@ export function ApplicationDetailsDrawer({
       </section>
       <dl className={styles.details}>
         {details.map(([label, value]) => (
-          <div key={label} className={styles.detail}>
+          // The recruiter takes the full width, so an email rarely has to wrap.
+          <div key={label} className={`${styles.detail} ${label === 'Recruiter' ? styles.wide : ''}`}>
             <dt className={styles.label}>{label}</dt>
             <dd className={`${styles.value} ${value === '—' ? styles.empty : ''}`}>{value}</dd>
           </div>
@@ -170,7 +173,7 @@ export function ApplicationDetailsDrawer({
             )}
           </dd>
         </div>
-        <div className={`${styles.detail} ${styles.notes}`}>
+        <div className={`${styles.detail} ${styles.wide}`}>
           <dt className={styles.label}>Notes</dt>
           <dd className={`${styles.notesValue} ${app.notes ? '' : styles.empty}`}>{app.notes || 'No notes yet.'}</dd>
         </div>

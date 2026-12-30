@@ -1,5 +1,5 @@
 import type { SalaryPeriod } from '../domain/salary'
-import type { Application, FieldKey, FieldValue, SalaryRange } from '../domain/types'
+import type { Application, FieldKey, FieldValue, RecruiterContact, SalaryRange } from '../domain/types'
 import { formatDate } from './dates'
 
 const eur = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -21,6 +21,8 @@ export function displayValue(app: Application, field: FieldKey, period?: SalaryP
       return formatSalary(app.salary, app.salaryMax, period)
     case 'dateApplied':
       return formatDate(app.dateApplied)
+    case 'recruiter':
+      return [app.recruiterName, app.recruiterEmail].filter(Boolean).join(', ') || '—'
     case 'foundAt':
     case 'notes':
       return app[field] || '—'
@@ -29,13 +31,15 @@ export function displayValue(app: Application, field: FieldKey, period?: SalaryP
   }
 }
 
-/** What one column holds. The salary column holds both ends of the range. */
+/** What one column holds. The salary column holds both ends of the range, the recruiter column a name and an email. */
 export function fieldValue(app: Application, field: FieldKey): FieldValue {
-  return field === 'salary' ? { salary: app.salary, salaryMax: app.salaryMax } : (app[field] as FieldValue)
+  if (field === 'salary') return { salary: app.salary, salaryMax: app.salaryMax }
+  if (field === 'recruiter') return { recruiterName: app.recruiterName ?? '', recruiterEmail: app.recruiterEmail ?? '' }
+  return app[field] as FieldValue
 }
 
 /** The raw string an editor starts with. */
-export function toInputValue(value: Exclude<FieldValue, SalaryRange> | undefined): string {
+export function toInputValue(value: Exclude<FieldValue, SalaryRange | RecruiterContact> | undefined): string {
   return value === null || value === undefined ? '' : String(value)
 }
 
@@ -46,7 +50,8 @@ export function describe(app: Pick<Application, 'role' | 'company'>): string {
 
 export function sameValue(a: FieldValue | undefined, b: FieldValue | undefined): boolean {
   if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) {
-    return a.salary === b.salary && a.salaryMax === b.salaryMax
+    const other = b as unknown as Record<string, unknown>
+    return Object.entries(a).every(([key, value]) => value === other[key])
   }
   const normalise = (v: FieldValue | undefined) => (v === undefined || v === null ? '' : v)
   return normalise(a) === normalise(b)

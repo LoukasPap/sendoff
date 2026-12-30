@@ -120,6 +120,9 @@ export function prefillFrom(row: AutofillRow): DraftPrefill {
     salaryMax: suggestion?.salaryMax == null ? '' : String(suggestion.salaryMax),
     status: 'Applied',
     foundAt: suggestion?.foundAt ?? '',
+    // Autofill never fills the recruiter.
+    recruiterName: '',
+    recruiterEmail: '',
     notes: suggestion?.notes ?? '',
     dateApplied: todayISO(),
     url: link.ok ? link.value : '',

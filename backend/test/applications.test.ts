@@ -134,6 +134,28 @@ describe('applications API', { skip: !endpoint && 'set DYNAMODB_ENDPOINT to run'
     assert.equal(withLink.url, 'http://example.com')
   })
 
+  test('the recruiter name and email are optional and do not need each other', async () => {
+    const app = await (await call('rhea', 'POST', '/applications', valid)).json()
+    assert.equal(app.recruiterName, undefined)
+    assert.equal(app.recruiterEmail, undefined)
+    const patch = (body: object) => call('rhea', 'PATCH', `/applications/${app.id}`, body)
+
+    const named = await (await patch({ recruiterName: '  Dana Reyes  ' })).json()
+    assert.equal(named.recruiterName, 'Dana Reyes', 'trimmed')
+    assert.equal(named.recruiterEmail, undefined)
+
+    const both = await (await patch({ recruiterEmail: ' dana@example.com ' })).json()
+    assert.equal(both.recruiterName, 'Dana Reyes')
+    assert.equal(both.recruiterEmail, 'dana@example.com', 'trimmed')
+
+    const emailOnly = await (await patch({ recruiterName: '' })).json()
+    assert.equal(emailOnly.recruiterName, '')
+    assert.equal(emailOnly.recruiterEmail, 'dana@example.com')
+
+    assert.equal((await patch({ recruiterEmail: 'dana at example' })).status, 400)
+    assert.equal((await (await patch({ recruiterEmail: '' })).json()).recruiterEmail, '')
+  })
+
   test("a user cannot see, change or delete another user's application", async () => {
     const { id } = await (await call('alice', 'POST', '/applications', valid)).json()
 

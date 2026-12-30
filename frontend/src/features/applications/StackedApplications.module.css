@@ -1,4 +1,4 @@
-/* Tablet: one record per list item, summary line plus Found at and Notes. */
+/* Tablet: one record per list item, summary line plus Found at, Recruiter and Notes. */
 .panel:focus-visible {
   outline-offset: 2px;
 }

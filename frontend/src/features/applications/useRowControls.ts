@@ -19,7 +19,7 @@ export interface RowNotice {
 }
 
 /** The fields of a tablet row (StackedRow) in screen order, which Tab follows out of an editor. */
-export const STACKED_ORDER: readonly FieldKey[] = ['role', 'company', 'status', 'salary', 'dateApplied', 'foundAt', 'notes']
+export const STACKED_ORDER: readonly FieldKey[] = ['role', 'company', 'status', 'salary', 'dateApplied', 'foundAt', 'recruiter', 'notes']
 
 /**
  * Everything the desktop table and the tablet list share: the cell being edited, the open status

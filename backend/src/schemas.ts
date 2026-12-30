@@ -16,6 +16,16 @@ const fields = {
     .transform((text) => text.replace(/\r\n/g, '\n').trimEnd()),
   /** The job posting. Optional: rows saved before it have none. Empty removes it. */
   url: z.string().trim().max(2000).refine(isLink, 'Enter a link that starts with http:// or https://.').optional(),
+  /**
+   * Who to follow up with. The name and the email are each optional and don't need each other.
+   * Rows saved before them have neither. Empty removes one.
+   */
+  recruiterName: z.string().trim().max(200).optional(),
+  recruiterEmail: z.string().trim().max(254).refine(isEmail, 'Enter a valid email address.').optional(),
+}
+
+function isEmail(text: string): boolean {
+  return text === '' || z.email().safeParse(text).success
 }
 
 function isLink(text: string): boolean {

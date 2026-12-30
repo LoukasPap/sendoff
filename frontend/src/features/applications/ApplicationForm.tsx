@@ -6,7 +6,7 @@ import { NEW_APPLICATION_OPTIONS } from '../../domain/statusHistory'
 import { validateDraft, type DraftInput, type DraftKey } from '../../domain/validation'
 import { useAnnounce } from '../../state/announcer'
 import type { DraftPrefill } from '../../domain/autofill'
-import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type StatusStep } from '../../domain/types'
+import { FIELD_LABELS, type Application, type ApplicationDraft, type StatusStep } from '../../domain/types'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { DatePickerModal } from '../../ui/DatePickerModal'
 import { Icon } from '../../ui/Icon'
@@ -18,6 +18,14 @@ import { SalaryRangeInputs } from './SalaryRangeInputs'
 
 /** The text fields an edit can change. Status and date applied come from the status history. */
 const EDITABLE: TextField[] = ['role', 'company', 'foundAt', 'notes', 'url']
+
+/** What the saving line calls one saved input. */
+function savingLabel(key: DraftKey): string {
+  if (key === 'url') return 'job link'
+  if (key === 'salaryMax') return 'salary'
+  if (key === 'recruiterName' || key === 'recruiterEmail') return 'recruiter'
+  return FIELD_LABELS[key].toLowerCase()
+}
 
 const draftSelector = (field: DraftKey) => `[data-draft="${field}"]`
 
@@ -56,7 +64,19 @@ interface ApplicationFormProps {
 
 function toInput(app: Application | undefined): DraftInput {
   if (!app) {
-    return { role: '', company: '', salary: '', salaryMax: '', status: 'Applied', foundAt: '', notes: '', dateApplied: todayISO(), url: '' }
+    return {
+      role: '',
+      company: '',
+      salary: '',
+      salaryMax: '',
+      status: 'Applied',
+      foundAt: '',
+      recruiterName: '',
+      recruiterEmail: '',
+      notes: '',
+      dateApplied: todayISO(),
+      url: '',
+    }
   }
   // An edit never sends the status history, so status and date only need to pass validation.
   return {
@@ -66,6 +86,8 @@ function toInput(app: Application | undefined): DraftInput {
     salaryMax: toInputValue(app.salaryMax),
     status: 'Applied',
     foundAt: app.foundAt,
+    recruiterName: app.recruiterName ?? '',
+    recruiterEmail: app.recruiterEmail ?? '',
     notes: app.notes,
     dateApplied: app.dateApplied ?? '',
     url: app.url ?? '',
@@ -95,7 +117,7 @@ export function ApplicationForm({ layout, app, prefill, onCreate, onUpdate, onDo
   const submitting = saving !== null
 
   const changed = (field: DraftKey) => input[field] !== initial[field]
-  const dirty = FIELDS.some(changed) || changed('salaryMax') || changed('url') || Boolean(history?.dirty)
+  const dirty = (Object.keys(input) as DraftKey[]).some(changed) || Boolean(history?.dirty)
 
   function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
     setInput((prev) => ({ ...prev, [field]: value }))
@@ -133,7 +155,7 @@ export function ApplicationForm({ layout, app, prefill, onCreate, onUpdate, onDo
       return
     }
 
-    let fields: DraftKey[] = [...FIELDS, 'url']
+    let fields = Object.keys(input) as DraftKey[]
     let patch: Partial<ApplicationDraft> = draft
     if (app) {
       fields = EDITABLE.filter((field) => !sameValue(draft[field], app[field]))
@@ -143,6 +165,12 @@ export function ApplicationForm({ layout, app, prefill, onCreate, onUpdate, onDo
         fields.unshift('salary')
         patch.salary = draft.salary
         patch.salaryMax = draft.salaryMax
+      }
+      // So do the recruiter's name and email.
+      if (!sameValue(draft.recruiterName, app.recruiterName) || !sameValue(draft.recruiterEmail, app.recruiterEmail)) {
+        fields.push('recruiterName')
+        patch.recruiterName = draft.recruiterName
+        patch.recruiterEmail = draft.recruiterEmail
       }
       if (steps) {
         fields.push('status')
@@ -191,7 +219,7 @@ export function ApplicationForm({ layout, app, prefill, onCreate, onUpdate, onDo
   const savingLine =
     saving && app
       ? saving.length === 1
-        ? `Saving ${saving[0] === 'url' ? 'job link' : FIELD_LABELS[saving[0] === 'salaryMax' ? 'salary' : saving[0]].toLowerCase()} for ${describe(app)}…`
+        ? `Saving ${savingLabel(saving[0])} for ${describe(app)}…`
         : `Saving ${pluralise(saving.length, 'change')} for ${describe(app)}…`
       : null
 
@@ -257,6 +285,8 @@ export function ApplicationForm({ layout, app, prefill, onCreate, onUpdate, onDo
           </button>
         </div>
       )}
+      {textField('recruiterName')}
+      {textField('recruiterEmail')}
       {textField('notes')}
       {/* A reviewed link is saved as it is, and is then in the row's menu. */}
       {!prefill && textField('url')}

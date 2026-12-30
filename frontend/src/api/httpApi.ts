@@ -57,6 +57,8 @@ function toApplication(raw: any): Application {
     salary: raw.salary,
     salaryMax: raw.salaryMax ?? null,
     foundAt: raw.foundAt,
+    recruiterName: raw.recruiterName,
+    recruiterEmail: raw.recruiterEmail,
     notes: raw.notes,
     url: raw.url,
     statusHistory: raw.statusHistory,

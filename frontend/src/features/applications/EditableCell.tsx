@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { cellKey } from '../../lib/focus'
 import { describe, displayValue, fieldValue, toInputValue } from '../../lib/format'
 import type { PendingEdit } from './useApplications'
-import { FIELD_LABELS, type Application, type FieldKey, type FieldValue, type SalaryRange } from '../../domain/types'
+import { FIELD_LABELS, type Application, type FieldKey, type FieldValue, type RecruiterContact, type SalaryRange } from '../../domain/types'
 import { DateAppliedNote } from './DateAppliedNote'
 import styles from './EditableCell.module.css'
 import { InlineEditor, type EditorExit } from './InlineEditor'
+import { RecruiterEditor } from './RecruiterEditor'
 import { SalaryRangeEditor } from './SalaryRangeEditor'
 import { SaveFeedback } from './SaveFeedback'
 import { Icon } from '../../ui/Icon'
@@ -57,8 +58,11 @@ export function EditableCell({
   const saving = pending?.phase === 'saving'
   const failed = pending?.phase === 'error'
   const current: FieldValue = pending ? pending.value : fieldValue(app, field)
-  // A pending salary holds both ends; any other field holds the one value.
-  const shown = pending ? ({ ...app, ...(field === 'salary' ? (pending.value as SalaryRange) : { [field]: pending.value }) } as Application) : app
+  // A pending salary or recruiter holds two properties; any other field holds the one value.
+  const paired = field === 'salary' || field === 'recruiter'
+  const shown = pending
+    ? ({ ...app, ...(paired ? (pending.value as SalaryRange | RecruiterContact) : { [field]: pending.value }) } as Application)
+    : app
   const text = displayValue(shown, field, period)
   const target = describe(app)
   const cellAttr = { 'data-cell': cellKey(app.id, field) }
@@ -76,7 +80,17 @@ export function EditableCell({
         onCancel={() => onCancel(true)}
       />
     )
-  } else if (editing && field !== 'dateApplied' && field !== 'salary') {
+  } else if (editing && field === 'recruiter') {
+    body = (
+      <RecruiterEditor
+        initialValue={current as RecruiterContact}
+        subject={target}
+        compact={variant === 'stacked'}
+        onCommit={onCommit}
+        onCancel={() => onCancel(true)}
+      />
+    )
+  } else if (editing && field !== 'dateApplied' && field !== 'salary' && field !== 'recruiter') {
     body = (
       <InlineEditor
         field={field}
@@ -109,7 +123,11 @@ export function EditableCell({
           {...cellAttr}
           {...noteTip.handlers}
         >
-          <Value field={field} text={text} />
+          {field === 'recruiter' && text !== '—' ? (
+            <Recruiter name={shown.recruiterName} email={shown.recruiterEmail} />
+          ) : (
+            <Value field={field} text={text} />
+          )}
         </button>
         {noteTip.tip}
         {editing && field === 'dateApplied' && anchor && (
@@ -133,6 +151,16 @@ export function EditableCell({
       {body}
       {pending && <SaveFeedback pending={pending} fieldName={label.toLowerCase()} onRetry={onRetry} onDiscard={onDiscard} />}
     </Wrapper>
+  )
+}
+
+/** The name with the email under it, each cut with "…" when too long; whichever there is. */
+function Recruiter({ name, email }: { name?: string; email?: string }) {
+  return (
+    <span className={styles.lines}>
+      {name && <span>{name}</span>}
+      {email && <span>{email}</span>}
+    </span>
   )
 }
 

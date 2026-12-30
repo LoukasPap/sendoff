@@ -44,6 +44,7 @@ desktop, the stacked list on tablet, the cards and drawers on mobile.
 | `useRowControls.ts`, `RowExtras.tsx` | Shared by desktop and tablet: cell editing, the open history, the row menu, and the history panel and confirm dialogs under the rows |
 | `EditableCell.tsx`, `InlineEditor.tsx`, `SaveFeedback.tsx`, `DateAppliedNote.tsx` | Editing one cell |
 | `SalaryRangeInputs.tsx`, `SalaryRangeEditor.tsx` | The salary is a minimum and an optional maximum. The inputs are shared by the add row, the add and edit form and the cell editor, which edits both ends of one cell |
+| `RecruiterEditor.tsx` | The recruiter cell: the name and the email, edited and saved together |
 | `SalaryPeriodSwitch.tsx` | Shows salaries per year or month: in the toolbar, and in Board settings on mobile |
 | `FloatingError.tsx` | An error message drawn on the page under an input, so it holds no space and the table can't clip it. Used by the add row and the salary editors |
 | `DraftRow.tsx` | Desktop: the row for adding a new application |
