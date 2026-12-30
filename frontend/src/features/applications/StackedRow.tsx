@@ -18,8 +18,8 @@ interface StackedRowProps extends ApplicationRowProps {
 
 /**
  * Tablet: one application as a list item. A summary line (role and company, status, salary,
- * date applied, warning, menu), then Found at and Notes. The board settings can hide date
- * applied, Found at and Notes. Every field is edited in place, as on desktop.
+ * date applied, warning, menu), then Found at, Recruiter and Notes. The board settings can
+ * hide date applied, Found at, Recruiter and Notes. Every field is edited in place, as on desktop.
  */
 export function StackedRow({
   app,
@@ -113,6 +113,14 @@ export function StackedRow({
             Found at
           </span>
           {cell('foundAt', styles.foundField)}
+        </div>
+      )}
+      {shows('recruiter') && (
+        <div className={styles.foundAt}>
+          <span className={styles.foundLabel} aria-hidden="true">
+            Recruiter
+          </span>
+          {cell('recruiter', styles.foundField)}
         </div>
       )}
       {shows('notes') && cell('notes', styles.notesField)}

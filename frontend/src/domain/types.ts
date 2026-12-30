@@ -22,7 +22,7 @@ export interface StatusStep {
   date: string | null
 }
 
-export const FIELDS = ['role', 'company', 'salary', 'status', 'foundAt', 'notes', 'dateApplied'] as const
+export const FIELDS = ['role', 'company', 'salary', 'status', 'foundAt', 'recruiter', 'notes', 'dateApplied'] as const
 export type FieldKey = (typeof FIELDS)[number]
 
 export const FIELD_LABELS: Record<FieldKey, string> = {
@@ -31,13 +31,14 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
   salary: 'Salary',
   status: 'Status',
   foundAt: 'Found at',
+  recruiter: 'Recruiter',
   notes: 'Notes',
   dateApplied: 'Date applied',
 }
 
 /**
  * Columns that keep their width: they hold a badge, a date or a salary range that mustn't wrap.
- * The others (role, company, found at, notes) share what is left of the table's width.
+ * The others (role, company, found at, recruiter, notes) share what is left of the table's width.
  */
 export const COLUMN_WIDTHS: Partial<Record<FieldKey, number>> = {
   salary: 158, // wide enough for a range such as "€170,000 – 190,000"
@@ -47,16 +48,17 @@ export const COLUMN_WIDTHS: Partial<Record<FieldKey, number>> = {
 
 /** The share of the table's width taken by each flexible column. Notes takes the rest. */
 export const COLUMN_SHARES: Partial<Record<FieldKey, number>> = {
-  role: 17,
-  company: 11,
+  role: 15,
+  company: 10,
   foundAt: 10,
+  recruiter: 13, // name and email
 }
 
 /** Width of the trailing row-actions column (the stale warning and the ⋮ button). */
 export const ACTION_COLUMN_WIDTH = 80
 
 /** The columns the board settings can hide. The rest are always shown. */
-export const HIDEABLE_FIELDS = ['foundAt', 'notes', 'dateApplied'] as const satisfies readonly FieldKey[]
+export const HIDEABLE_FIELDS = ['foundAt', 'recruiter', 'notes', 'dateApplied'] as const satisfies readonly FieldKey[]
 export type HideableField = (typeof HIDEABLE_FIELDS)[number]
 
 export interface Application {
@@ -68,6 +70,9 @@ export interface Application {
   /** The high end of a range. Null means `salary` is a single value; needs a `salary`. */
   salaryMax: number | null
   foundAt: string
+  /** Who to follow up with. Either can be set without the other; older records have neither. */
+  recruiterName?: string
+  recruiterEmail?: string
   notes: string
   /** The job posting. Missing or empty when none was added. */
   url?: string
@@ -90,7 +95,13 @@ export interface SalaryRange {
   salaryMax: number | null
 }
 
-export type FieldValue = string | number | null | SalaryRange
+/** The recruiter column holds both, so they are saved as one value. Blank is ''. */
+export interface RecruiterContact {
+  recruiterName: string
+  recruiterEmail: string
+}
+
+export type FieldValue = string | number | null | SalaryRange | RecruiterContact
 
 export type StatusFilter = 'All' | Status
 export const STATUS_FILTERS: readonly StatusFilter[] = ['All', ...STATUSES]

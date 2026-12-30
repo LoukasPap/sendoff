@@ -27,9 +27,9 @@ Every route except `/health` needs a signed-in user. The user id comes from the 
 | `PATCH /applications/:id` | Changes any fields, the whole `statusHistory`, or `archived` (archiving is a patch). 404 when the user has no such application |
 | `DELETE /applications/:id` | Deletes one (204) |
 | `GET /settings` | The user's board settings, or the defaults |
-| `PUT /settings` | Replaces them: `hidden` columns (`foundAt`, `notes`, `dateApplied`) and `staleDays` (1 to 365, 14 by default) |
+| `PUT /settings` | Replaces them: `hidden` columns (`foundAt`, `recruiter`, `notes`, `dateApplied`) and `staleDays` (1 to 365, 14 by default) |
 
-An application has a role, company, salary, found-at, notes and an optional job link. The salary is one value, or a range: `salary` is the single value or the low end, and `salaryMax` is the high end (`null` means a single value), never below `salary`. See [docs/salary-range.md](../docs/salary-range.md). The status is a history of steps, and `status` and `dateApplied` are derived from it, so they can't disagree with it. See [docs/status-history.md](../docs/status-history.md).
+An application has a role, company, salary, found-at, notes, an optional job link, and an optional recruiter name and email (`recruiterName`, `recruiterEmail`; either can be set without the other). The salary is one value, or a range: `salary` is the single value or the low end, and `salaryMax` is the high end (`null` means a single value), never below `salary`. See [docs/salary-range.md](../docs/salary-range.md). The status is a history of steps, and `status` and `dateApplied` are derived from it, so they can't disagree with it. See [docs/status-history.md](../docs/status-history.md).
 
 Input is validated with Zod (`src/schemas.ts`), mirroring the frontend's rules; unknown keys are dropped. Errors come back as JSON from one handler (`src/errors.ts`).
 

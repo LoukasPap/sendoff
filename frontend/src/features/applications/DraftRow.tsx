@@ -6,7 +6,7 @@ import { pluralise } from '../../lib/format'
 import { NEW_APPLICATION_OPTIONS } from '../../domain/statusHistory'
 import { validateDraft, type DraftInput, type DraftKey } from '../../domain/validation'
 import { useAnnounce } from '../../state/announcer'
-import { FIELDS, FIELD_LABELS, type Application, type ApplicationDraft, type FieldKey } from '../../domain/types'
+import { FIELD_LABELS, type Application, type ApplicationDraft, type FieldKey } from '../../domain/types'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { DatePickerModal } from '../../ui/DatePickerModal'
 import { AiMark } from './AiMark'
@@ -26,12 +26,20 @@ interface DraftRowProps {
   prefill?: DraftPrefill
 }
 
-type TextField = Exclude<FieldKey, 'status' | 'dateApplied' | 'salary'>
+type TextField = Exclude<FieldKey, 'status' | 'dateApplied' | 'salary' | 'recruiter'> | 'recruiterName' | 'recruiterEmail'
+
+const LABELS: Record<TextField, string> = {
+  ...FIELD_LABELS,
+  recruiterName: 'Recruiter name',
+  recruiterEmail: 'Recruiter email',
+}
 
 const PLACEHOLDERS: Record<TextField, string> = {
   role: 'Role',
   company: 'Company',
   foundAt: 'Where you found it',
+  recruiterName: 'Recruiter name',
+  recruiterEmail: 'Recruiter email',
   notes: 'Notes',
 }
 
@@ -49,6 +57,8 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields, prefill }: Dra
         salaryMax: '',
         status: 'Applied',
         foundAt: '',
+        recruiterName: '',
+        recruiterEmail: '',
         notes: '',
         dateApplied: todayISO(),
         url: '',
@@ -68,7 +78,7 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields, prefill }: Dra
     focusWhenReady(draftSelector('role'))
   }, [])
 
-  const dirty = FIELDS.some((field) => input[field] !== initial[field]) || input.salaryMax !== initial.salaryMax
+  const dirty = (Object.keys(input) as DraftKey[]).some((key) => input[key] !== initial[key])
 
   function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
     setInput((prev) => ({ ...prev, [field]: value }))
@@ -126,7 +136,7 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields, prefill }: Dra
       <tr className={`${styles.row} ${prefill ? styles.review : ''}`} onKeyDown={handleKeyDown} aria-label="New application">
         {fields.map((field, index) => (
           <td key={field} className={`${styles.cell} ${index === 0 ? styles.first : ''}`}>
-            {ai.includes(field) && (
+            {field !== 'recruiter' && ai.includes(field) && (
               <span className={styles.aiAnchor}>
                 <AiMark />
               </span>
@@ -173,6 +183,19 @@ export function DraftRow({ onCreate, onCreated, onCancel, fields, prefill }: Dra
                   setErrors(({ salary: _min, salaryMax: _max, ...rest }) => rest)
                 }}
               />
+            ) : field === 'recruiter' ? (
+              <div className={styles.pair}>
+                {(['recruiterName', 'recruiterEmail'] as const).map((part) => (
+                  <TextControl
+                    key={part}
+                    field={part}
+                    value={input[part]}
+                    error={errors[part]}
+                    disabled={submitting}
+                    onChange={(value) => update(part, value)}
+                  />
+                ))}
+              </div>
             ) : (
               <TextControl
                 field={field}
@@ -272,7 +295,7 @@ function TextControl({ field, value, error, disabled, onChange }: TextControlPro
     // Autofill's notes have line breaks. They show as spaces, and are saved unless the notes are edited.
     value: value.replace(/\n+/g, ' '),
     placeholder: PLACEHOLDERS[field],
-    'aria-label': `${FIELD_LABELS[field]}, new application`,
+    'aria-label': `${LABELS[field]}, new application`,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': error ? errorId : undefined,
     'aria-required': field === 'role' || field === 'company' ? true : undefined,
@@ -281,7 +304,13 @@ function TextControl({ field, value, error, disabled, onChange }: TextControlPro
   }
   return (
     <div ref={fieldRef} className={styles.field}>
-      <input {...common} type="text" autoComplete="off" onChange={(event) => onChange(event.target.value)} />
+      <input
+        {...common}
+        type="text"
+        inputMode={field === 'recruiterEmail' ? 'email' : 'text'}
+        autoComplete="off"
+        onChange={(event) => onChange(event.target.value)}
+      />
       {error && (
         <FloatingError anchor={fieldRef} id={errorId}>
           {error}

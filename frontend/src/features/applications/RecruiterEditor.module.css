@@ -1,0 +1,60 @@
+/*
+ * Desktop: two lines in the cell, where the resting name and email are. The cell's background and
+ * underline (EditableCell.module.css, .editing) mark it as edited.
+ */
+.editor {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 60px;
+  padding: 0 16px;
+}
+
+.control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+
+.control:focus-visible {
+  outline: none;
+}
+
+.control::placeholder {
+  color: var(--muted);
+}
+
+.control[aria-invalid='true'] {
+  color: var(--danger);
+}
+
+/* Tablet: an email needs room, so the editor floats over the row and draws the edit surface itself. */
+.compact {
+  position: absolute;
+  top: 50%;
+  left: -6px;
+  z-index: 3;
+  width: min(300px, 100%);
+  height: auto;
+  padding: 6px;
+  border-radius: var(--radius-field);
+  background: var(--row-selected);
+  box-shadow: inset 0 -2px 0 var(--primary), var(--shadow-popover);
+  transform: translateY(-50%);
+}
+
+.compact:has([aria-invalid='true']) {
+  box-shadow: inset 0 -2px 0 var(--danger), var(--shadow-popover);
+}
+
+.compact .control {
+  height: 32px;
+}

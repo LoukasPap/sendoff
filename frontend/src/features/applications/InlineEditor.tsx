@@ -7,7 +7,7 @@ import styles from './InlineEditor.module.css'
 export type EditorExit = 'enter' | 'tab' | 'shift-tab' | 'blur'
 
 interface InlineEditorProps {
-  field: Exclude<FieldKey, 'status' | 'dateApplied' | 'salary'>
+  field: Exclude<FieldKey, 'status' | 'dateApplied' | 'salary' | 'recruiter'>
   initialValue: string
   /** Accessible name, e.g. "Role, Product Designer at Notion". */
   label: string

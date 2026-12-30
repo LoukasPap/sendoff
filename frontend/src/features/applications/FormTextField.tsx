@@ -2,11 +2,13 @@ import { FIELD_LABELS, type FieldKey } from '../../domain/types'
 import { AiMark } from './AiMark'
 import styles from './ApplicationForm.module.css'
 
-/** The salary has its own inputs, see SalaryRangeInputs. */
-export type TextField = Exclude<FieldKey, 'status' | 'dateApplied' | 'salary'> | 'url'
+/** The salary has its own inputs, see SalaryRangeInputs. The recruiter column is two fields here. */
+export type TextField = Exclude<FieldKey, 'status' | 'dateApplied' | 'salary' | 'recruiter'> | 'recruiterName' | 'recruiterEmail' | 'url'
 
 const LABELS: Record<TextField, string> = {
   ...FIELD_LABELS,
+  recruiterName: 'Recruiter name',
+  recruiterEmail: 'Recruiter email',
   url: 'Job link',
 }
 
@@ -14,6 +16,8 @@ const PLACEHOLDERS: Record<TextField, string> = {
   role: 'e.g. Product Designer',
   company: 'e.g. Notion',
   foundAt: 'Where you found it',
+  recruiterName: 'e.g. Jordan Lee',
+  recruiterEmail: 'name@company.com',
   notes: 'Anything worth remembering',
   url: 'https://',
 }
@@ -66,7 +70,7 @@ export function FormTextField({ field, id, value, error, showRequired, edited, r
         <input
           {...common}
           type={field === 'url' ? 'url' : 'text'}
-          inputMode={field === 'url' ? 'url' : 'text'}
+          inputMode={field === 'url' ? 'url' : field === 'recruiterEmail' ? 'email' : 'text'}
           autoComplete="off"
           onChange={(event) => onChange(event.target.value)}
         />

@@ -54,9 +54,9 @@ export interface ApplicationsListProps {
 const NOTES_MIN_WIDTH = 130
 
 /**
- * Columns with a set width keep it; role, company and found at take a share of the table, and
- * Notes, while shown, has none so it takes the spare room. The table therefore fits the window
- * instead of scrolling, down to the narrowest desktop width.
+ * Columns with a set width keep it; role, company, found at and recruiter take a share of the
+ * table, and Notes, while shown, has none so it takes the spare room. The table therefore fits the
+ * window instead of scrolling; with every column shown, the narrowest desktop windows scroll it.
  */
 function columnWidth(field: FieldKey, draftOpen: boolean) {
   const share = COLUMN_SHARES[field]

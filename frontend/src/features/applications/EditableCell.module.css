@@ -46,6 +46,26 @@
   color: var(--muted);
 }
 
+/* The recruiter's name over the email. */
+.lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.lines span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lines span + span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .saving .cell {
   opacity: 0.65;
   cursor: progress;

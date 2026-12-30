@@ -28,6 +28,13 @@
   min-width: 0;
 }
 
+/* The recruiter's name over the email. */
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .control {
   display: block;
   width: 100%;
